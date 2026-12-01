@@ -384,6 +384,14 @@ present, when you called `setGDPRConsent` before `initialize`, or with
 `autoReadConsent: false`, the native SDK returns `notRequired` and nothing is
 shown.
 
+**iOS, App Tracking Transparency denied (1.27.0+).** If the user denied
+tracking (ATT `denied` or `restricted`), the CMP rejects consent automatically
+and shows no dialog: `presentConsentIfRequired()` resolves `decided` with
+`rejectAll` (or `alreadyDecided` once stored), `presentConsentSettings()`
+resolves `decided` with `rejectAll`, and `isPrivacyOptionsRequired()` resolves
+`false`. If the user later allows tracking, the CMP asks again. Android has no
+ATT and is unchanged.
+
 In GDPR regions, ad loads wait while the consent dialog is loading or on screen
 (at most 5 minutes in total per dialog), and up to 10 seconds while no dialog is
 in progress, the dialog is covered, or the app is in the background, then fail

@@ -66,6 +66,13 @@ for example after a WebView reload, are harmless.
 | `debugEnabled` | `false` | Verbose native logging (logcat tag `EzoicCmp`; iOS subsystem `com.ezoic.cmp.sdk`). |
 | `autoPresentConsent` | `true` | Present the consent dialog (if required) right after `initialize`. |
 
+On iOS (1.27.0+), if the user denied App Tracking Transparency (`denied` or
+`restricted`), the CMP rejects consent automatically and shows no dialog:
+`presentConsentIfRequired()` resolves `decided` with `rejectAll` (or
+`alreadyDecided` once stored), `presentConsentSettings()` resolves `decided`
+with `rejectAll`, and `isPrivacyOptionsRequired()` resolves `false`. If the user later allows
+tracking, the CMP asks again. Android has no ATT and is unchanged.
+
 To control the timing or read the outcome, set `autoPresentConsent: false` and
 call `presentConsentIfRequired()` yourself:
 

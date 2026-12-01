@@ -4,6 +4,25 @@ All notable changes to `@ezoic/capacitor-sdk` are documented here. The plugin
 version tracks the native Ezoic Ads SDKs it wraps (Swift and Kotlin) in
 lockstep.
 
+## 1.27.0
+
+iOS: if the user denied App Tracking Transparency, the Ezoic CMP now rejects
+consent automatically and shows no dialog; it asks again if the user later
+allows tracking. Uses native SDK 1.26.0 on Android and 1.27.0 on iOS. No
+plugin API change.
+
+- **iOS, ATT denied or restricted:** `presentConsentIfRequired()` resolves
+  `decided` with `rejectAll` (or `alreadyDecided` once the rejection is
+  stored) and `presentConsentSettings()` resolves `decided` with `rejectAll`,
+  without showing anything. `isPrivacyOptionsRequired()` resolves `false`, and
+  `isConsentRequired()` resolves `false` once the rejection is stored. If the
+  user later allows tracking, the CMP asks again as for a new user. Android
+  has no ATT and is unchanged.
+- Native pins: Android stays on `com.ezoic.sdk:ezoic-ads-sdk:1.26.0`; iOS SPM
+  `ezoic-swift-sdk-dist` from 1.27.0; CocoaPods vendors the 1.27.0
+  `EzoicAdsSDKBinary`, `EzoicConsentCoreBinary` and `EzoicCmpSDKBinary`
+  XCFrameworks.
+
 ## 1.26.0
 
 Wraps Ezoic Ads SDK 1.26.0 on Android and iOS. Swift Package Manager builds

@@ -1,6 +1,6 @@
 {
   "name": "@ezoic/capacitor-sdk",
-  "version": "1.26.0",
+  "version": "1.27.0",
   "description": "Ezoic Ads SDK for Capacitor (Prebid + Google Ad Manager banner, native, interstitial, rewarded, outstream and instream video ads).",
   "main": "dist/plugin.cjs.js",
   "module": "dist/esm/index.js",
@@ -102,19 +102,19 @@
   },
   "ezoic": {
     "iosSdk": {
-      "version": "1.26.0",
+      "version": "1.27.0",
       "frameworks": {
         "EzoicConsentCoreBinary": {
           "asset": "EzoicConsentCore",
-          "sha256": "820cc49115cc02b497dbe82336a15aad60915d4e2f6f5f4e026a5deec816eaae"
+          "sha256": "37529a51082d20233a110cb559cdd45f33c141269361c717c9e1481927d935df"
         },
         "EzoicCmpSDKBinary": {
           "asset": "EzoicCmpSDK",
-          "sha256": "e49c2e1f64ca5e337e76910eb6b2d47b37991c329b1d66f6c9fbd12fb4da48a9"
+          "sha256": "8440f6e0e0203d328518c84584e83841e55f39422bcf0f8cfc7acf1d59d7e655"
         },
         "EzoicAdsSDKBinary": {
           "asset": "EzoicAdsSDK",
-          "sha256": "9fa7963a9a9ea891d9817e1d1ca2b9c010c8b29f90c1ed0f71910763c4b6210f"
+          "sha256": "7c6ff2cc59cb8243e87c3c695b8f4413507bba565715876ab7b297f904de84ba"
         }
       },
       "podDependencies": {

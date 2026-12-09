@@ -51,6 +51,13 @@ class AdViewLoadGateTest {
   }
 
   @Test
+  fun loadInProgressIsNotALoadOutcome() {
+    assertEquals(3007, AdViewLoadGate.LOAD_IN_PROGRESS_CODE)
+    assertEquals(false, AdViewLoadGate.isLoadOutcomeFailure(3007))
+    for (code in listOf(3001, 3003, 1001, 0, -1)) assertEquals(true, AdViewLoadGate.isLoadOutcomeFailure(code))
+  }
+
+  @Test
   fun otherEventsDoNotChangeState() {
     val gate = AdViewLoadGate()
     gate.begin("a")

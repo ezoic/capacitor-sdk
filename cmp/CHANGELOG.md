@@ -12,6 +12,13 @@ Released in lockstep with `@ezoic/capacitor-sdk` 1.28.0. Uses native SDK
 - **iOS, Swift Package Manager:** `Package.swift` pins `ezoic-swift-sdk-dist`
   **exactly** to 1.28.0 instead of "from 1.27.0", so an app can no longer
   resolve a newer native SDK than the plugin was built and tested with.
+- **iOS, CocoaPods: privacy manifests reach the app.** From native 1.28.0
+  `EzoicCmpSDKBinary` and `EzoicConsentCoreBinary` carry
+  `PrivacyInfo.xcprivacy` at their root, but CocoaPods copies nothing out of a
+  vendored static framework. The pod now ships each manifest in its own
+  resource bundle (`EzoicCmpSDKResources.bundle`,
+  `EzoicConsentCoreResources.bundle`), as the Google Mobile Ads pod does.
+  Swift Package Manager needs no change.
 - **Peer dependency:** `@capacitor/core` is now `>=7.0.0 <9.0.0`, matching the
   `capacitor-swift-pm` range in `Package.swift` (Capacitor 7 and 8).
 - **Installation:** the README now says the package is not on npm yet and

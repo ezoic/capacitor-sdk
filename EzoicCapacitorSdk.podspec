@@ -56,6 +56,16 @@ Pod::Spec.new do |s|
   # references it so it is linked). Static archives that link the host's
   # PrebidMobile / GoogleMobileAds / DTBiOSSDK rather than embedding them.
   s.vendored_frameworks = vendored.map { |name| "#{frameworks_dir}/#{name}.xcframework" }
+
+  # Privacy manifests. From 1.28.0 each framework carries PrivacyInfo.xcprivacy at
+  # its root, but CocoaPods does not copy anything out of a vendored *static*
+  # framework, so on its own the manifest never reaches the app bundle or
+  # Xcode's privacy report. Ship each one in its own resource bundle, as
+  # Google's Google-Mobile-Ads-SDK pod does (GoogleMobileAdsResources.bundle).
+  # The device slice's manifest is the same as the simulator slice's.
+  s.resource_bundles = vendored.to_h do |name|
+    [name.sub(/Binary\z/, 'Resources'), ["#{frameworks_dir}/#{name}.xcframework/ios-arm64/#{name}.framework/PrivacyInfo.xcprivacy"]]
+  end
   s.dependency cmp_pod, s.version.to_s if cmp_pod_in_podfile
 
   # From package.json `ezoic.iosSdk.podDependencies`, the pods the binaries

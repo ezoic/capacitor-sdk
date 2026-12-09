@@ -294,6 +294,12 @@ export const EzoicErrorCode = {
    * consent dialog and timed out. Call `EzoicAds.presentConsentIfRequired()`.
    */
   consentRequired: 5001,
+  /**
+   * `loadAd()` was called while a load was already in flight (native 1.28.0+).
+   * The load in flight still reports its own result. Ad views never surface it:
+   * the plugin drops it, so it is no `onError`, no collapse and no failed load.
+   */
+  loadInProgress: 3007,
 } as const;
 
 // ---------------------------------------------------------------------------

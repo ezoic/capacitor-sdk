@@ -29,6 +29,25 @@ unchanged.
   instance were delivered to every live instance of the same unit. The ad
   unit identifier is still required. Destroying an ad (or a page reset) while
   it loads now releases the late ad and rejects the load.
+- **Native 1.28.0 `LoadInProgress` (code 3007) is ignored by ad views.** Native
+  1.28.0 answers a `loadAd()` made while a load is in flight with a load
+  failure carrying code 3007, while the load in flight still reports its own
+  result. Banner, outstream and native ad views drop it on both platforms (and
+  in JS, for older natives): no `onError`, no collapse, and the view's load
+  state is not moved to failed. `EzoicErrorCode.loadInProgress` (3007) is
+  exported. Instream loads are unchanged: the plugin already rejects an
+  overlapping instream load itself, and a 3007 on an instream load's own
+  callback rejects that call with code 3007.
+- **iOS, CocoaPods: privacy manifests reach the app.** From native 1.28.0 each
+  vendored framework (`EzoicAdsSDKBinary`, `EzoicCmpSDKBinary`,
+  `EzoicConsentCoreBinary`) carries `PrivacyInfo.xcprivacy` at its root, but
+  CocoaPods copies nothing out of a vendored static framework, so a built app
+  contained none of them. The pods now ship each manifest in its own resource
+  bundle (`EzoicAdsSDKResources.bundle`, `EzoicCmpSDKResources.bundle`,
+  `EzoicConsentCoreResources.bundle`), as the Google Mobile Ads pod does.
+  Swift Package Manager needs no change: Xcode embeds the binary frameworks,
+  manifest included. The example-app CI check now fails if a manifest is
+  missing from the app.
 - **iOS, Swift Package Manager:** `Package.swift` (and the CMP package's)
   pins `ezoic-swift-sdk-dist` **exactly** to 1.28.0 instead of "from 1.27.0",
   so an app can no longer resolve a newer native SDK than the plugin was built

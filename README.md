@@ -129,7 +129,10 @@ await banner.destroy();
 `load()` starts the first load; the view then refreshes itself, so call it
 once per fill. If the load fails (`onError`, including a no-fill that
 collapsed the view), call `load()` again on the same view to retry. `load()`
-rejects while a load is in flight or once the view has an ad.
+rejects while a load is in flight or once the view has an ad. The native
+`LoadInProgress` error (`EzoicErrorCode.loadInProgress`, 3007), which only says
+that a load overlapped one already running, is never delivered to `onError`
+and never collapses the view; the running load reports its own result.
 
 `adUnitIdentifier` is a string (or number) coerced to a native integer. `size`
 is a `"WxH"` string or comma-separated list (e.g. `"300x250"`,

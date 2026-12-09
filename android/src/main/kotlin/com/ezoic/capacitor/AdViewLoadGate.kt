@@ -11,10 +11,27 @@ package com.ezoic.capacitor
  * - [LOADED]: the view already has an ad (and refreshes itself), so `load`
  *   is rejected.
  *
+ * A `LoadInProgress` failure (code [LOAD_IN_PROGRESS_CODE]) is not an outcome:
+ * the manager drops it before it gets here (see [isLoadOutcomeFailure]).
+ *
  * Kept free of Android types so it can be unit-tested on the JVM.
  */
 internal class AdViewLoadGate {
   enum class State { IDLE, LOADING, LOADED, FAILED }
+
+  companion object {
+    /**
+     * `EzoicError.LoadInProgress.code` (native 1.28.0+): `loadAd()` was called
+     * while a load was in flight. The native view reports it asynchronously as
+     * a load failure, but the load in flight still reports its own result, so
+     * it is neither a failure of the view nor a reason to collapse it.
+     * Compared by code so the plugin also builds against older native SDKs.
+     */
+    const val LOAD_IN_PROGRESS_CODE = 3007
+
+    /** Whether a native load failure with this code is the view's load outcome (anything but LoadInProgress). */
+    fun isLoadOutcomeFailure(code: Int): Boolean = code != LOAD_IN_PROGRESS_CODE
+  }
 
   var state: State = State.IDLE
     private set

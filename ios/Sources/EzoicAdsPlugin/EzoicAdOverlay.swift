@@ -70,6 +70,13 @@ enum EzoicAdViewLoadState {
   case idle, loading, loaded, failed
 }
 
+/// `EzoicError.loadInProgress.code` (native 1.28.0+): `loadAd()` was called
+/// while a load was in flight. The view reports it as a load failure, but the
+/// load in flight still reports its own result, so it is not the view's load
+/// outcome: no `failed` event, no `.failed` state, no collapse. Compared by
+/// code so the plugin also builds against older native SDKs.
+let ezoicLoadInProgressCode = 3007
+
 enum EzoicPluginError: Error, LocalizedError {
   case invalidArgument(String)
   case invalidState(String)
@@ -380,7 +387,7 @@ final class EzoicAdViewManager {
     }
     func bannerViewDidLoad(_ bannerView: EzoicBannerView) { manager?.emitEvent(entry, "loaded") }
     func bannerView(_ bannerView: EzoicBannerView, didFailToLoadWithError error: EzoicError) {
-      manager?.emitEvent(entry, "failed", ["message": error.localizedDescription, "code": error.code])
+      manager?.emitLoadFailure(entry, error)
     }
     func bannerView(_ bannerView: EzoicBannerView, didChangeSize size: CGSize) {
       manager?.applyReportedSize(entry, size)
@@ -421,7 +428,7 @@ final class EzoicAdViewManager {
     }
     func outstreamViewDidLoad(_ outstreamView: EzoicOutstreamAdView) { manager?.emitEvent(entry, "loaded") }
     func outstreamView(_ outstreamView: EzoicOutstreamAdView, didFailToLoadWithError error: EzoicError) {
-      manager?.emitEvent(entry, "failed", ["message": error.localizedDescription, "code": error.code])
+      manager?.emitLoadFailure(entry, error)
     }
     func outstreamView(_ outstreamView: EzoicOutstreamAdView, didChangeSize size: CGSize) {
       manager?.applyReportedSize(entry, size)
@@ -473,7 +480,7 @@ final class EzoicAdViewManager {
         entry.nativeTemplate = template
         self.emitEvent(entry, "loaded")
       case .failure(let error):
-        self.emitEvent(entry, "failed", ["message": error.localizedDescription, "code": error.code])
+        self.emitLoadFailure(entry, error)
       }
     }
   }
@@ -492,6 +499,13 @@ final class EzoicAdViewManager {
   }
 
   // MARK: - Events
+
+  /// Forwards a native load failure as a `failed` event, except LoadInProgress
+  /// (see `ezoicLoadInProgressCode`), which is dropped.
+  private func emitLoadFailure(_ entry: Entry, _ error: EzoicError) {
+    guard error.code != ezoicLoadInProgressCode else { return }
+    emitEvent(entry, "failed", ["message": error.localizedDescription, "code": error.code])
+  }
 
   private func emitEvent(_ entry: Entry, _ type: String, _ extra: [String: Any] = [:]) {
     if entry.destroyed { return }

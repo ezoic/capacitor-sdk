@@ -12,6 +12,7 @@ import type {
   EzoicNativeAdStyle,
   EzoicOutstreamAdOptions,
 } from './definitions';
+import { EzoicErrorCode } from './definitions';
 import { adViewEvents } from './events';
 import { coerceAdUnitId, normalizeNativeAdStyle, normalizePlacement, normalizeSize } from './helpers';
 import { EzoicAdsNative } from './plugin';
@@ -197,6 +198,9 @@ export abstract class EzoicAdViewBase<L extends EzoicNativeAdListeners> {
         this.listeners.onLoad?.();
         break;
       case 'failed':
+        // LoadInProgress is not this view's load outcome (the load in flight
+        // reports its own); native drops it, and so does JS for older natives.
+        if (event.code === EzoicErrorCode.loadInProgress) break;
         this.listeners.onError?.(toError(event));
         break;
       case 'impression':

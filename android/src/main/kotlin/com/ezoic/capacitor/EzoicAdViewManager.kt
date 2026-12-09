@@ -364,8 +364,7 @@ internal class EzoicAdViewManager(
     banner.collapseOnNoFill = entry.collapseOnNoFill
     banner.listener = object : EzoicBannerViewListener {
       override fun onBannerLoaded(bannerView: EzoicBannerView) = emitEvent(entry, "loaded")
-      override fun onBannerLoadFailed(bannerView: EzoicBannerView, error: EzoicError) =
-        emitEvent(entry, "failed", errorPayload(error.message, error.code))
+      override fun onBannerLoadFailed(bannerView: EzoicBannerView, error: EzoicError) = emitLoadFailure(entry, error)
       override fun onBannerImpression(bannerView: EzoicBannerView) = emitEvent(entry, "impression")
       override fun onBannerClicked(bannerView: EzoicBannerView) = emitEvent(entry, "clicked")
       override fun onBannerOpened(bannerView: EzoicBannerView) = emitEvent(entry, "opened")
@@ -398,8 +397,7 @@ internal class EzoicAdViewManager(
     view.collapseOnNoFill = entry.collapseOnNoFill
     view.listener = object : EzoicOutstreamAdViewListener {
       override fun onOutstreamLoaded(adView: EzoicOutstreamAdView) = emitEvent(entry, "loaded")
-      override fun onOutstreamLoadFailed(adView: EzoicOutstreamAdView, error: EzoicError) =
-        emitEvent(entry, "failed", errorPayload(error.message, error.code))
+      override fun onOutstreamLoadFailed(adView: EzoicOutstreamAdView, error: EzoicError) = emitLoadFailure(entry, error)
       override fun onOutstreamSizeChanged(adView: EzoicOutstreamAdView, widthDp: Int, heightDp: Int) {
         emitEvent(entry, "sizeChanged", JSObject().put("width", widthDp).put("height", heightDp))
         entry.host.requestLayout()
@@ -457,12 +455,23 @@ internal class EzoicAdViewManager(
 
       override fun onNativeAdFailedToLoad(error: EzoicError) {
         if (entry.destroyed) return
-        emitEvent(entry, "failed", errorPayload(error.message, error.code))
+        emitLoadFailure(entry, error)
       }
     })
   }
 
   // --- events ------------------------------------------------------------
+
+  /**
+   * Forwards a native load failure as a `failed` event, except LoadInProgress
+   * (3007): that only says another `loadAd()` overlapped the load in flight,
+   * which reports its own result. It must not fail the view in JS, move the
+   * load gate to FAILED (allowing a duplicate load) or collapse anything.
+   */
+  private fun emitLoadFailure(entry: Entry, error: EzoicError) {
+    if (!AdViewLoadGate.isLoadOutcomeFailure(error.code)) return
+    emitEvent(entry, "failed", errorPayload(error.message, error.code))
+  }
 
   private fun emitEvent(entry: Entry, type: String, extra: JSObject? = null) {
     if (entry.destroyed) return

@@ -189,6 +189,25 @@ describe('ad view events', () => {
     expect(listeners.onSizeChange).toHaveBeenNthCalledWith(2, { width: 0, height: 0 });
   });
 
+  it('drops a LoadInProgress (3007) failure: no onError, later events still delivered', async () => {
+    const banner = await EzoicBannerAd.create({ adUnitIdentifier: '1' });
+    await flush();
+    const onError = vi.fn();
+    const onLoad = vi.fn();
+    const onSizeChange = vi.fn();
+    banner.setListeners({ onError, onLoad, onSizeChange });
+
+    plugin.emit('adViewEvent', { id: banner.id, type: 'failed', message: 'A load is already in progress', code: 3007 });
+    expect(onError).not.toHaveBeenCalled();
+    expect(onSizeChange).not.toHaveBeenCalled();
+
+    // The load in flight still reports its own result.
+    plugin.emit('adViewEvent', { id: banner.id, type: 'loaded' });
+    expect(onLoad).toHaveBeenCalledTimes(1);
+    plugin.emit('adViewEvent', { id: banner.id, type: 'failed', message: 'No fill', code: 3001 });
+    expect(onError).toHaveBeenCalledWith({ message: 'No fill', code: 3001 });
+  });
+
   it('defaults a failed event without a message or code', async () => {
     const banner = await EzoicBannerAd.create({ adUnitIdentifier: '1' });
     await flush();

@@ -16,6 +16,18 @@ function randomPrefix(): string {
  */
 export const SESSION_PREFIX = randomPrefix();
 
+let nextInstance = 0;
+
+/**
+ * A page-unique id for one ad instance (`ezoic-<prefix>-<kind>-<n>`). Native
+ * keys ad views and full-screen ads by it and tags their events with it, so
+ * two instances for the same ad unit never share state or events.
+ */
+export function nextInstanceId(kind: string): string {
+  nextInstance += 1;
+  return `ezoic-${SESSION_PREFIX}-${kind}-${nextInstance}`;
+}
+
 /**
  * Settles once native has destroyed every ad view, full-screen ad and
  * instream controller left over from a previous page. Native ad creation

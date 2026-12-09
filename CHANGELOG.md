@@ -4,6 +4,43 @@ All notable changes to `@ezoic/capacitor-sdk` are documented here. The plugin
 version tracks the native Ezoic Ads SDKs it wraps (Swift and Kotlin) in
 lockstep.
 
+## 1.28.0
+
+Bug fixes in the plugin. Uses native SDK 1.28.0 on Android and iOS. The only
+API change is that a rewarded or interstitial ad is now addressed by its own
+instance, not by its ad unit; the public `load` / `show` / `destroy` calls are
+unchanged.
+
+- **Android, edge-to-edge:** `top` and `bottom` ad views now stay clear of the
+  status bar, navigation bar and display cutout. Before, a WebView drawn
+  edge-to-edge (the default from Android 15) put a top banner under the status
+  bar and a bottom banner under the navigation bar. Only the part of each
+  inset the WebView does not already avoid is applied, so apps that keep the
+  WebView inside the bars see no change.
+- **Ad views, `load()` retry:** `load()` can be called again after a failure,
+  a no-fill or a collapse and retries on the same view. Before, every
+  `load()` after the first was silently ignored on both platforms, so a view
+  that failed once could never fill. `load()` now rejects (instead of doing
+  nothing) while a load is in flight or once the view has an ad.
+- **Rewarded and interstitial ads are independent per instance.** Each
+  `EzoicRewardedAd` / `EzoicInterstitialAd` gets its own id and native keys the
+  ad and its events by it. Before, ads were keyed by ad unit: a second
+  `load()` for a unit that had an ad waiting was rejected, and events for one
+  instance were delivered to every live instance of the same unit. The ad
+  unit identifier is still required. Destroying an ad (or a page reset) while
+  it loads now releases the late ad and rejects the load.
+- **iOS, Swift Package Manager:** `Package.swift` (and the CMP package's)
+  pins `ezoic-swift-sdk-dist` **exactly** to 1.28.0 instead of "from 1.27.0",
+  so an app can no longer resolve a newer native SDK than the plugin was built
+  and tested with.
+- **Peer dependency:** `@capacitor/core` is now `>=7.0.0 <9.0.0`, matching the
+  `capacitor-swift-pm` range in `Package.swift` (Capacitor 7 and 8). npm no
+  longer allows an untested Capacitor 9.
+- Native pins: Android `com.ezoic.sdk:ezoic-ads-sdk:1.28.0`; iOS SPM
+  `ezoic-swift-sdk-dist` exactly 1.28.0; CocoaPods vendors the 1.28.0
+  `EzoicAdsSDKBinary`, `EzoicConsentCoreBinary` and `EzoicCmpSDKBinary`
+  XCFrameworks.
+
 ## 1.27.0
 
 iOS: if the user denied App Tracking Transparency, the Ezoic CMP now rejects

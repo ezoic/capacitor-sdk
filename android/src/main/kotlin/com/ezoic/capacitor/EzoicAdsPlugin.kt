@@ -27,7 +27,8 @@ import com.getcapacitor.annotation.CapacitorPlugin
  * until it is resolved or rejected.
  *
  * Events: `adViewEvent` (`{id, type, ...}`), `rewardedAdEvent` and
- * `interstitialAdEvent` (`{adUnitIdentifier, type, ...}`).
+ * `interstitialAdEvent` (`{id, adUnitIdentifier, type, ...}`, keyed by the
+ * per-instance `id` JS passes to `load*Ad`).
  */
 @CapacitorPlugin(name = "EzoicAds")
 class EzoicAdsPlugin : Plugin() {
@@ -357,20 +358,21 @@ class EzoicAdsPlugin : Plugin() {
 
   @PluginMethod
   fun loadRewardedAd(call: PluginCall) {
-    val id = requireAdUnit(call) ?: return
-    runOnMain { fullScreen.loadRewarded(id, call) }
+    val id = requireInstanceId(call) ?: return
+    val adUnit = requireAdUnit(call) ?: return
+    runOnMain { fullScreen.loadRewarded(id, adUnit, call) }
   }
 
   @PluginMethod
   fun showRewardedAd(call: PluginCall) {
-    val id = requireAdUnit(call) ?: return
+    val id = requireInstanceId(call) ?: return
     val rewardName = call.optString("rewardName")
     runOnMain { fullScreen.showRewarded(id, rewardName, activity, call) }
   }
 
   @PluginMethod
   fun destroyRewardedAd(call: PluginCall) {
-    val id = requireAdUnit(call) ?: return
+    val id = requireInstanceId(call) ?: return
     runOnMain {
       fullScreen.destroyRewarded(id)
       call.resolve()
@@ -381,19 +383,20 @@ class EzoicAdsPlugin : Plugin() {
 
   @PluginMethod
   fun loadInterstitialAd(call: PluginCall) {
-    val id = requireAdUnit(call) ?: return
-    runOnMain { fullScreen.loadInterstitial(id, call) }
+    val id = requireInstanceId(call) ?: return
+    val adUnit = requireAdUnit(call) ?: return
+    runOnMain { fullScreen.loadInterstitial(id, adUnit, call) }
   }
 
   @PluginMethod
   fun showInterstitialAd(call: PluginCall) {
-    val id = requireAdUnit(call) ?: return
+    val id = requireInstanceId(call) ?: return
     runOnMain { fullScreen.showInterstitial(id, activity, call) }
   }
 
   @PluginMethod
   fun destroyInterstitialAd(call: PluginCall) {
-    val id = requireAdUnit(call) ?: return
+    val id = requireInstanceId(call) ?: return
     runOnMain {
       fullScreen.destroyInterstitial(id)
       call.resolve()
@@ -440,6 +443,16 @@ class EzoicAdsPlugin : Plugin() {
   }
 
   // --- helpers -------------------------------------------------------------
+
+  /** The per-instance id JS generates for a rewarded / interstitial ad. */
+  private fun requireInstanceId(call: PluginCall): String? {
+    val id = call.optString("id")
+    if (id.isNullOrEmpty()) {
+      call.rejectPlugin("Missing `id`.")
+      return null
+    }
+    return id
+  }
 
   private fun requireAdUnit(call: PluginCall): String? {
     val id = call.optString("adUnitIdentifier")

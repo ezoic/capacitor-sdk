@@ -62,6 +62,14 @@ enum EzoicAdViewKind: String {
   }
 }
 
+/// Load state of one ad view, driven by `load` calls and the `loaded` /
+/// `failed` events the native view reports. `idle` / `failed` allow `load`
+/// (first load, or a retry after a failure, collapse or no-fill); `loading`
+/// and `loaded` reject it instead of dropping it silently.
+enum EzoicAdViewLoadState {
+  case idle, loading, loaded, failed
+}
+
 enum EzoicPluginError: Error, LocalizedError {
   case invalidArgument(String)
   case invalidState(String)
@@ -109,7 +117,7 @@ final class EzoicAdViewManager {
     var constraints: [NSLayoutConstraint] = []
     var heightConstraint: NSLayoutConstraint?
     var reportedSize: CGSize = .zero
-    var loadStarted = false
+    var loadState = EzoicAdViewLoadState.idle
     var destroyed = false
     var userHidden = false
     var banner: EzoicBannerView?
@@ -196,18 +204,27 @@ final class EzoicAdViewManager {
     applyVisibility(entry)
   }
 
+  /// Starts (or, after a failure, collapse or no-fill, retries) the load.
+  /// Throws — so the JS call rejects — while a load is in flight or once the
+  /// view has an ad. A retry reuses the existing banner / outstream view.
   func load(id: String) throws {
     let entry = try self.entry(id)
-    if entry.loadStarted || entry.destroyed { return }
-    entry.loadStarted = true
+    switch entry.loadState {
+    case .loading: throw EzoicPluginError.invalidState("Ad view \(id) is already loading")
+    case .loaded: throw EzoicPluginError.invalidState("Ad view \(id) already has an ad")
+    case .idle, .failed: entry.loadState = .loading
+    }
     guard entry.adUnitId > 0 else {
       emitEvent(entry, "failed", ["message": "Invalid ad unit identifier: \(entry.rawAdUnitId)", "code": 0])
       return
     }
     switch entry.kind {
-    case .banner: loadBanner(entry)
-    case .outstream: loadOutstream(entry)
-    case .native: loadNative(entry)
+    case .banner:
+      if let banner = entry.banner { reloadBanner(entry, banner) } else { loadBanner(entry) }
+    case .outstream:
+      if let outstream = entry.outstream { outstream.loadAd() } else { loadOutstream(entry) }
+    case .native:
+      loadNative(entry)
     }
   }
 
@@ -347,6 +364,10 @@ final class EzoicAdViewManager {
       view.centerYAnchor.constraint(equalTo: entry.host.centerYAnchor),
     ])
     entry.banner = view
+    reloadBanner(entry, view)
+  }
+
+  private func reloadBanner(_ entry: Entry, _ view: EzoicBannerView) {
     if entry.sizes.isEmpty { view.loadAd() } else { view.loadAd(sizes: entry.sizes) }
   }
 
@@ -474,6 +495,11 @@ final class EzoicAdViewManager {
 
   private func emitEvent(_ entry: Entry, _ type: String, _ extra: [String: Any] = [:]) {
     if entry.destroyed { return }
+    switch type {
+    case "loaded": entry.loadState = .loaded
+    case "failed": entry.loadState = .failed
+    default: break
+    }
     var payload: [String: Any] = ["id": entry.id, "type": type]
     for (key, value) in extra { payload[key] = value }
     emit(payload)

@@ -30,6 +30,27 @@ checks stay `null` and nothing is written.
 
 ## Installation
 
+> **Not on npm yet.** `@ezoic/capacitor-cmp-sdk` has not been published to
+> npm (only a deprecated bootstrap placeholder exists), so
+> `npm install @ezoic/capacitor-cmp-sdk` does not install it. Until it is,
+> build the package from a release tag of this repository and install the
+> tarball:
+>
+> ```sh
+> git clone --depth 1 --branch v1.28.0 https://github.com/ezoic/capacitor-sdk.git
+> cd capacitor-sdk
+> npm ci
+> cd cmp
+> npm run build
+> npm pack   # also downloads the iOS XCFrameworks the CocoaPods pod vendors
+> # then, in your app:
+> npm install /path/to/capacitor-sdk/cmp/ezoic-capacitor-cmp-sdk-1.28.0.tgz
+> npx cap sync
+> ```
+>
+> Use the tag that matches your `@ezoic/capacitor-sdk` version if you also
+> install that package. Once the package is on npm, install it the usual way:
+
 ```sh
 npm install @ezoic/capacitor-cmp-sdk
 npx cap sync

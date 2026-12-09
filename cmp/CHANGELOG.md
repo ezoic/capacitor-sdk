@@ -4,6 +4,22 @@ All notable changes to `@ezoic/capacitor-cmp-sdk` are documented here. The
 plugin version tracks the native Ezoic CMP SDKs it wraps (Swift and Kotlin),
 and `@ezoic/capacitor-sdk`, in lockstep.
 
+## 1.28.0
+
+Released in lockstep with `@ezoic/capacitor-sdk` 1.28.0. Uses native SDK
+1.28.0 on Android and iOS. No plugin API change.
+
+- **iOS, Swift Package Manager:** `Package.swift` pins `ezoic-swift-sdk-dist`
+  **exactly** to 1.28.0 instead of "from 1.27.0", so an app can no longer
+  resolve a newer native SDK than the plugin was built and tested with.
+- **Peer dependency:** `@capacitor/core` is now `>=7.0.0 <9.0.0`, matching the
+  `capacitor-swift-pm` range in `Package.swift` (Capacitor 7 and 8).
+- **Installation:** the README now says the package is not on npm yet and
+  how to build and install it from a release tag.
+- Native pins: Android `com.ezoic.sdk:ezoic-cmp-sdk:1.28.0`; iOS SPM
+  `ezoic-swift-sdk-dist` exactly 1.28.0; CocoaPods vendors the 1.28.0
+  `EzoicConsentCoreBinary` and `EzoicCmpSDKBinary` XCFrameworks.
+
 ## 1.27.0
 
 iOS: if the user denied App Tracking Transparency, the Ezoic CMP now rejects

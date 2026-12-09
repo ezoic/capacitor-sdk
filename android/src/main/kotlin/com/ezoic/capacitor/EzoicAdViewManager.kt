@@ -1,9 +1,12 @@
 package com.ezoic.capacitor
 
 import android.content.Context
+import android.graphics.Rect
+import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.widget.FrameLayout
 import com.ezoic.ads.sdk.adunits.EzoicBannerView
 import com.ezoic.ads.sdk.adunits.EzoicBannerViewListener
@@ -77,6 +80,13 @@ internal enum class AdViewKind(val wire: String, val defaultHeightDp: Int?) {
  * the native banner view collapses itself to `GONE` on a terminal no-fill. For `inline` placements
  * the JS side keeps the frame in sync with a DOM element and shrinks it to
  * zero height when the banner collapses.
+ *
+ * Edge hosts also clear the system bars and display cutout: when the WebView
+ * is drawn edge-to-edge (the default from Android 15) a top banner would
+ * otherwise sit under the status bar and a bottom one under the navigation
+ * bar. Only the part of each inset the WebView does not already avoid is
+ * applied, so an app that keeps its WebView inside the bars gets no extra
+ * space.
  */
 internal class EzoicAdViewManager(
   private val context: Context,
@@ -93,7 +103,7 @@ internal class EzoicAdViewManager(
     var placement: Placement,
     val host: FrameLayout,
   ) {
-    var loadStarted = false
+    val loadGate = AdViewLoadGate()
     var destroyed = false
     var userHidden = false
     var banner: EzoicBannerView? = null
@@ -106,6 +116,9 @@ internal class EzoicAdViewManager(
   private val entries = LinkedHashMap<String, Entry>()
   private var overlay: FrameLayout? = null
   private var trackedWebView: View? = null
+
+  /** System-bar + cutout insets (px) the WebView does not already avoid, per edge. */
+  private var edgeInsets = Rect()
   private val density: Float get() = context.resources.displayMetrics.density
 
   private fun dp(value: Int): Int = (value * density).roundToInt()
@@ -129,7 +142,14 @@ internal class EzoicAdViewManager(
     overlay = layer
     trackedWebView = webView
     webView.addOnLayoutChangeListener(webViewLayoutListener)
+    // Observe only: the insets are returned untouched so the WebView and its
+    // siblings still receive them.
+    layer.setOnApplyWindowInsetsListener { _, insets ->
+      updateEdgeInsets(insets)
+      insets
+    }
     alignOverlay()
+    layer.requestApplyInsets()
     return layer
   }
 
@@ -145,15 +165,72 @@ internal class EzoicAdViewManager(
     val right = parent.width - webView.right
     val bottom = parent.height - webView.bottom
     layer.setPadding(webView.left.coerceAtLeast(0), webView.top.coerceAtLeast(0), right.coerceAtLeast(0), bottom.coerceAtLeast(0))
+    updateEdgeInsets(webView.rootWindowInsets)
+  }
+
+  /**
+   * Recomputes [edgeInsets] and re-lays out the edge hosts when they change.
+   * The window's system-bar and cutout insets are reduced by how far the
+   * WebView already sits from each window edge, so they are never applied
+   * twice (e.g. when the app pads its content view for the bars).
+   */
+  private fun updateEdgeInsets(insets: WindowInsets?) {
+    val webView = trackedWebView ?: return
+    val window = windowInsetsOf(insets)
+    val root = webView.rootView
+    val location = IntArray(2)
+    webView.getLocationInWindow(location)
+    val fromLeft = location[0]
+    val fromTop = location[1]
+    val fromRight = root.width - (location[0] + webView.width)
+    val fromBottom = root.height - (location[1] + webView.height)
+    val next = Rect(
+      (window.left - fromLeft).coerceAtLeast(0),
+      (window.top - fromTop).coerceAtLeast(0),
+      (window.right - fromRight).coerceAtLeast(0),
+      (window.bottom - fromBottom).coerceAtLeast(0),
+    )
+    if (next == edgeInsets) return
+    edgeInsets = next
+    for (entry in entries.values) {
+      if (entry.placement is Placement.Edge) entry.host.layoutParams = layoutParamsFor(entry)
+    }
+  }
+
+  /** System bars + display cutout, in px. Zero when the window has no insets yet. */
+  @Suppress("DEPRECATION")
+  private fun windowInsetsOf(insets: WindowInsets?): Rect {
+    if (insets == null) return Rect()
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+      return Rect(bars.left, bars.top, bars.right, bars.bottom)
+    }
+    val rect = Rect(
+      insets.systemWindowInsetLeft,
+      insets.systemWindowInsetTop,
+      insets.systemWindowInsetRight,
+      insets.systemWindowInsetBottom,
+    )
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+      insets.displayCutout?.let { cutout ->
+        rect.left = maxOf(rect.left, cutout.safeInsetLeft)
+        rect.top = maxOf(rect.top, cutout.safeInsetTop)
+        rect.right = maxOf(rect.right, cutout.safeInsetRight)
+        rect.bottom = maxOf(rect.bottom, cutout.safeInsetBottom)
+      }
+    }
+    return rect
   }
 
   private fun removeOverlayIfEmpty() {
     if (entries.isNotEmpty()) return
     val layer = overlay ?: return
     (layer.parent as? ViewGroup)?.removeView(layer)
+    layer.setOnApplyWindowInsetsListener(null)
     trackedWebView?.removeOnLayoutChangeListener(webViewLayoutListener)
     trackedWebView = null
     overlay = null
+    edgeInsets = Rect()
   }
 
   // --- public API --------------------------------------------------------
@@ -177,17 +254,27 @@ internal class EzoicAdViewManager(
     applyVisibility(entry)
   }
 
+  /**
+   * Starts (or, after a failure, collapse or no-fill, retries) the load.
+   * Throws — so the JS call rejects — while a load is in flight or once the
+   * view has an ad. A retry reuses the existing banner / outstream view.
+   */
   fun load(id: String) {
     val entry = entry(id)
-    if (entry.loadStarted || entry.destroyed) return
-    entry.loadStarted = true
+    entry.loadGate.begin(id)
     if (entry.adUnitId <= 0) {
       emitEvent(entry, "failed", errorPayload("Invalid ad unit identifier: ${entry.rawAdUnitId}", 0))
       return
     }
     when (entry.kind) {
-      AdViewKind.BANNER -> loadBanner(entry)
-      AdViewKind.OUTSTREAM -> loadOutstream(entry)
+      AdViewKind.BANNER -> {
+        val banner = entry.banner
+        if (banner != null) reloadBanner(entry, banner) else loadBanner(entry)
+      }
+      AdViewKind.OUTSTREAM -> {
+        val outstream = entry.outstream
+        if (outstream != null) outstream.loadAd() else loadOutstream(entry)
+      }
       AdViewKind.NATIVE -> loadNative(entry)
     }
   }
@@ -253,8 +340,11 @@ internal class EzoicAdViewManager(
         val width = p.widthDp?.let { dp(it) } ?: ViewGroup.LayoutParams.MATCH_PARENT
         val height = (p.heightDp ?: entry.kind.defaultHeightDp)?.let { dp(it) } ?: ViewGroup.LayoutParams.WRAP_CONTENT
         val gravity = (if (p.top) Gravity.TOP else Gravity.BOTTOM) or Gravity.CENTER_HORIZONTAL
+        // Clear the system bars / cutout the WebView does not already avoid.
         FrameLayout.LayoutParams(width, height, gravity).apply {
-          if (p.top) topMargin = dp(p.marginDp) else bottomMargin = dp(p.marginDp)
+          if (p.top) topMargin = dp(p.marginDp) + edgeInsets.top else bottomMargin = dp(p.marginDp) + edgeInsets.bottom
+          leftMargin = edgeInsets.left
+          rightMargin = edgeInsets.right
         }
       }
     }
@@ -294,6 +384,10 @@ internal class EzoicAdViewManager(
       banner,
       FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER),
     )
+    reloadBanner(entry, banner)
+  }
+
+  private fun reloadBanner(entry: Entry, banner: EzoicBannerView) {
     if (entry.sizes.isEmpty()) banner.loadAd() else banner.loadAd(entry.sizes)
   }
 
@@ -372,6 +466,7 @@ internal class EzoicAdViewManager(
 
   private fun emitEvent(entry: Entry, type: String, extra: JSObject? = null) {
     if (entry.destroyed) return
+    entry.loadGate.onEvent(type)
     val payload = JSObject().put("id", entry.id).put("type", type)
     if (extra != null) {
       val keys = extra.keys()

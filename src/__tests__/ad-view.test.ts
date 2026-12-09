@@ -101,6 +101,35 @@ describe('ad view lifecycle', () => {
     expect(banner.getPlacement()).toEqual({ position: 'bottom', margin: 12, height: 50 });
   });
 
+  it('load can be retried on the same view after a failed event', async () => {
+    const banner = await EzoicBannerAd.create({ adUnitIdentifier: '1' });
+    await flush();
+    const onError = vi.fn();
+    const onLoad = vi.fn();
+    banner.setListeners({ onError, onLoad });
+
+    await banner.load();
+    plugin.emit('adViewEvent', { id: banner.id, type: 'failed', message: 'No fill', code: 3001 });
+    expect(onError).toHaveBeenCalledWith({ message: 'No fill', code: 3001 });
+
+    await banner.load();
+    plugin.emit('adViewEvent', { id: banner.id, type: 'loaded' });
+    expect(plugin.loadAdView).toHaveBeenCalledTimes(2);
+    expect(plugin.loadAdView).toHaveBeenNthCalledWith(2, { id: banner.id });
+    expect(onLoad).toHaveBeenCalledTimes(1);
+  });
+
+  it('propagates a native rejection of a load that is in flight or already filled', async () => {
+    const banner = await EzoicBannerAd.create({ adUnitIdentifier: '1' });
+    await banner.load();
+    plugin.loadAdView.mockRejectedValueOnce(new Error(`Ad view ${banner.id} is already loading`));
+    await expect(banner.load()).rejects.toThrow('is already loading');
+    plugin.loadAdView.mockRejectedValueOnce(new Error(`Ad view ${banner.id} already has an ad`));
+    await expect(banner.load()).rejects.toThrow('already has an ad');
+    // The view stays usable after a rejected load.
+    await expect(banner.hide()).resolves.toBeUndefined();
+  });
+
   it('destroy is idempotent and later calls throw', async () => {
     const banner = await EzoicBannerAd.create({ adUnitIdentifier: '1' });
     await banner.destroy();

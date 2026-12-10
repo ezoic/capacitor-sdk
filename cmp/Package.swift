@@ -15,7 +15,7 @@ let package = Package(
         // The built-in CMP alone: the `EzoicCmpSDK` product of the same dist
         // package @ezoic/capacitor-sdk uses, so an app with both plugins links
         // one copy. Pinned exactly, in lockstep with the plugin version.
-        .package(url: "https://github.com/ezoic/ezoic-swift-sdk-dist.git", exact: "1.28.1")
+        .package(url: "https://github.com/ezoic/ezoic-swift-sdk-dist.git", exact: "1.29.0")
     ],
     targets: [
         .target(

@@ -4,6 +4,40 @@ All notable changes to `@ezoic/capacitor-sdk` are documented here. The plugin
 version tracks the native Ezoic Ads SDKs it wraps (Swift and Kotlin) in
 lockstep.
 
+## 1.29.0
+
+Uses native SDK 1.29.0 on Android and iOS. No plugin API change.
+
+- **Meta Audience Network** bids in Ezoic's Google Ad Manager auctions (GAM
+  SDK Bidding) through Google's Meta mediation adapter. On by default; nothing
+  to configure or initialize in the app, and it stays dormant until Ezoic's
+  Google Ad Manager has Meta ad-unit mappings. See
+  [Meta Audience Network](README.md#meta-audience-network).
+  - Android: comes with `com.ezoic.sdk:ezoic-ads-sdk` 1.29.0
+    (`com.google.ads.mediation:facebook:6.21.0.3`), about 2.4 MB more in a
+    minified release APK. To leave it out, exclude
+    `com.google.ads.mediation:facebook` in `android/app/build.gradle`.
+  - iOS SPM: the dist package's `EzoicAdsSDK` product includes Meta and links
+    the adapter. The plugin's `Package.swift` can't switch to the `…NoMeta`
+    products per app, so apps that must leave Meta out on iOS use CocoaPods.
+  - iOS CocoaPods: the pod depends on `GoogleMobileAdsMediationFacebook`
+    exactly 6.21.1.0 (`FBAudienceNetwork` 6.21.1) and links the adapter. New
+    `"ezoic": { "includeMeta": false }` in the app's `package.json` leaves
+    Meta out (no pod, no reference to the adapter).
+  - Apps whose primary audience is children under 13 must leave Meta out
+    (Meta's COPPA policy).
+  - Add Meta's SKAdNetwork IDs, `v9wttpbfk9.skadnetwork` and
+    `n38lu8286q.skadnetwork`, to `SKAdNetworkItems` (both are in
+    docs.ezoic.com/skadnetworkids.xml).
+- Native pins: Android `com.ezoic.sdk:ezoic-ads-sdk:1.29.0`; iOS SPM
+  `ezoic-swift-sdk-dist` exactly 1.29.0; CocoaPods vendors the 1.29.0
+  `EzoicAdsSDKBinary`, `EzoicConsentCoreBinary` and `EzoicCmpSDKBinary`
+  XCFrameworks.
+- The example-app check (`scripts/build-example-app.sh`, CI) also checks that
+  Google's Meta adapter is linked in default builds and absent with the new
+  `ads-without-meta` case (Android Gradle exclude; iOS CocoaPods
+  `includeMeta: false`).
+
 ## 1.28.1
 
 Uses native SDK 1.28.1 on Android and iOS. No plugin API change.

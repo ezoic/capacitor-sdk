@@ -1,15 +1,21 @@
 #!/usr/bin/env bash
 # Builds example-app with the packed plugin(s), the way publishers install them
-# from npm, and checks that the native CMP is linked exactly once (or not at
-# all when the app removed it).
+# from npm, and checks that the native CMP and Google's Meta Audience Network
+# adapter are linked exactly once (or not at all when the app removed them).
 #
-#   scripts/build-example-app.sh <ads|ads-without-cmp|cmp|both> <android|ios-spm|ios-pods> [workdir]
+#   scripts/build-example-app.sh <ads|ads-without-cmp|ads-without-meta|cmp|both> <android|ios-spm|ios-pods> [workdir]
 #
 # ads              @ezoic/capacitor-sdk alone
 # ads-without-cmp  @ezoic/capacitor-sdk alone, the built-in CMP removed with the
 #                  documented Gradle exclude in android/app/build.gradle,
 #                  also built minified (R8) (Android only: on iOS the plugin
 #                  always links the CMP)
+# ads-without-meta @ezoic/capacitor-sdk alone, Meta Audience Network left out:
+#                  on Android the documented Gradle exclude in
+#                  android/app/build.gradle, also built minified (R8); on
+#                  iOS `"ezoic": { "includeMeta": false }` in the app's
+#                  package.json (CocoaPods only: the SPM product always
+#                  includes Meta)
 # cmp              @ezoic/capacitor-cmp-sdk alone
 # both             both packages (EzoicAds owns the CMP; one copy of each
 #                  native library)
@@ -23,17 +29,21 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: $0 <ads|ads-without-cmp|cmp|both> <android|ios-spm|ios-pods> [workdir]" >&2
+  echo "usage: $0 <ads|ads-without-cmp|ads-without-meta|cmp|both> <android|ios-spm|ios-pods> [workdir]" >&2
   exit 2
 }
 
 [ $# -ge 2 ] || usage
 CASE=$1
 PLATFORM=$2
-case "$CASE" in ads | ads-without-cmp | cmp | both) ;; *) usage ;; esac
+case "$CASE" in ads | ads-without-cmp | ads-without-meta | cmp | both) ;; *) usage ;; esac
 case "$PLATFORM" in android | ios-spm | ios-pods) ;; *) usage ;; esac
 if [ "$CASE" = ads-without-cmp ] && [ "$PLATFORM" != android ]; then
   echo "error: ads-without-cmp is Android only (the iOS plugin always links the CMP; apps set cmpEnabled: false)" >&2
+  exit 2
+fi
+if [ "$CASE" = ads-without-meta ] && [ "$PLATFORM" = ios-spm ]; then
+  echo "error: ads-without-meta is Android or ios-pods only (the plugin's Package.swift always uses the dist EzoicAdsSDK product, which includes Meta)" >&2
   exit 2
 fi
 
@@ -74,6 +84,18 @@ cd "$APP"
 npm install --no-audit --no-fund --silent
 npm install --no-audit --no-fund --silent "${TARBALLS[@]}"
 
+if [ "$CASE" = ads-without-meta ] && [ "$PLATFORM" = ios-pods ]; then
+  log "Leaving Meta out (\"ezoic\": { \"includeMeta\": false } in package.json)"
+  # The step the README documents under "Meta Audience Network". The podspec
+  # reads it at `pod install` (run by `cap add` below).
+  node -e '
+    const fs = require("fs");
+    const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+    pkg.ezoic = { ...(pkg.ezoic || {}), includeMeta: false };
+    fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
+  '
+fi
+
 case "$PLATFORM" in
   android) npx cap add android ;;
   ios-spm) npx cap add ios --packagemanager SPM ;;
@@ -102,6 +124,18 @@ configurations.all {
 GRADLE
 fi
 
+if [ "$CASE" = ads-without-meta ] && [ "$PLATFORM" = android ]; then
+  log "Leaving Meta out (Gradle exclude in android/app/build.gradle)"
+  # The step the README documents under "Meta Audience Network".
+  cat >>android/app/build.gradle <<'GRADLE'
+
+// Leave Meta Audience Network out (Google's Meta adapter and Meta's SDK).
+configurations.all {
+    exclude group: 'com.google.ads.mediation', module: 'facebook'
+}
+GRADLE
+fi
+
 if [ -n "${EZOIC_EXAMPLE_HOOK:-}" ]; then
   log "Running $EZOIC_EXAMPLE_HOOK"
   "$EZOIC_EXAMPLE_HOOK" "$APP" "$PLATFORM"
@@ -113,7 +147,11 @@ fi
 # class; iOS: the provider class the ads SDK looks up by name,
 # `EZBuiltInCmpProvider`). Two copies of a native SDK would define its types
 # twice; a CMP missing from a default build fails silently at runtime
-# (`isBuiltInCmpIncluded` false), so it is checked here.
+# (`isBuiltInCmpIncluded` false), so it is checked here. So is Google's Meta
+# adapter (Android `FacebookMediationAdapter`, iOS
+# `GADMediationAdapterFacebook`), which Google Mobile Ads also creates by
+# class name only: a default ads build must link it, `ads-without-meta` must
+# not.
 if [ "$PLATFORM" = android ]; then
   log "Building (assembleDebug)"
   (cd android && ./gradlew --no-daemon assembleDebug)
@@ -127,6 +165,7 @@ if [ "$PLATFORM" = android ]; then
   copies=$(count_class com/ezoic/ads/sdk/privacy/cmp/ConsentOutcome)
   ads=$(count_class com/ezoic/ads/sdk/core/EzoicAds)
   cmp_linked=$(count_class com/ezoic/ads/sdk/privacy/cmp/EzoicCmp)
+  meta_linked=$(count_class com/google/ads/mediation/facebook/FacebookMediationAdapter)
 else
   derived="$WORK/DerivedData"
   if [ "$PLATFORM" = ios-pods ]; then
@@ -150,6 +189,8 @@ else
   ads=$(count_type 'EzoicAdsSDKBinary.EzoicAds')
   cmp_linked=$(for binary in "${binaries[@]}"; do nm -U "$binary"; done |
     grep -c ' _OBJC_CLASS_\$_EZBuiltInCmpProvider$' || true)
+  meta_linked=$(for binary in "${binaries[@]}"; do nm -U "$binary"; done |
+    grep -c ' _OBJC_CLASS_\$_GADMediationAdapterFacebook$' || true)
   # The Ezoic frameworks are static and linked into the app binary. (Xcode
   # embeds an inert stub for an SPM static binary target; nothing loads it.)
   if otool -L "${binaries[@]}" | grep -q 'Ezoic.*SDKBinary'; then
@@ -176,8 +217,11 @@ expected_ads=1
 [ "$CASE" = cmp ] && expected_ads=0
 expected_cmp=1
 [ "$CASE" = ads-without-cmp ] && expected_cmp=0
+expected_meta=1
+[ "$CASE" = cmp ] || [ "$CASE" = ads-without-meta ] && expected_meta=0
 echo "ConsentOutcome definitions: $copies (expected 1); EzoicAds definitions: $ads (expected $expected_ads);" \
-  "built-in CMP definitions: $cmp_linked (expected $expected_cmp)"
+  "built-in CMP definitions: $cmp_linked (expected $expected_cmp);" \
+  "Meta adapter definitions: $meta_linked (expected $expected_meta)"
 if [ "$copies" != 1 ] || [ "$ads" != "$expected_ads" ]; then
   echo "error: unexpected number of native SDK copies" >&2
   exit 1
@@ -190,10 +234,18 @@ if [ "$cmp_linked" != "$expected_cmp" ]; then
   fi
   exit 1
 fi
-if [ "$CASE" = ads-without-cmp ]; then
-  # R8 must shrink the app without the CMP and without extra keep / dontwarn
-  # rules: nothing in the ads SDK or this plugin may reference a CMP-only
-  # class (R8 fails on missing classes).
+if [ "$meta_linked" != "$expected_meta" ]; then
+  if [ "$expected_meta" = 0 ]; then
+    echo "error: Google's Meta adapter is in the app although Meta was left out" >&2
+  else
+    echo "error: Google's Meta adapter is not linked (Meta could never bid)" >&2
+  fi
+  exit 1
+fi
+if [ "$CASE" = ads-without-cmp ] || { [ "$CASE" = ads-without-meta ] && [ "$PLATFORM" = android ]; }; then
+  # R8 must shrink the app without the CMP (or Meta) and without extra keep /
+  # dontwarn rules: nothing in the ads SDK or this plugin may reference a
+  # CMP-only (or Meta-only) class (R8 fails on missing classes).
   log "Building (assembleRelease, minified)"
   printf '\nandroid { buildTypes { release { minifyEnabled true } } }\n' >>android/app/build.gradle
   (cd android && ./gradlew --no-daemon assembleRelease)

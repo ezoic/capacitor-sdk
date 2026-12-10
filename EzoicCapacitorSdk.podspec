@@ -17,6 +17,25 @@ rescue StandardError
   false
 end
 
+# The app's package.json: the first one above the Podfile's directory
+# (ios/App/Podfile in a Capacitor app), or {} when there is none.
+app_package = begin
+  dir = Pod::Config.instance.installation_root.to_s
+  dir = File.dirname(dir) until File.exist?(File.join(dir, 'package.json')) || File.dirname(dir) == dir
+  app = File.exist?(File.join(dir, 'package.json')) ? JSON.parse(File.read(File.join(dir, 'package.json'))) : {}
+  app.is_a?(Hash) ? app : {}
+rescue StandardError
+  {}
+end
+
+# Meta Audience Network (GAM SDK Bidding) through Google's Meta mediation
+# adapter. On unless the app's package.json has
+# `"ezoic": { "includeMeta": false }`, which apps aimed primarily at children
+# under 13 must set (Meta's COPPA policy). Off: no adapter pod, no compilation
+# condition, no reference to the adapter class.
+ezoic_settings = app_package['ezoic'].is_a?(Hash) ? app_package['ezoic'] : {}
+include_meta = ezoic_settings['includeMeta'] != false
+
 vendored = ['EzoicAdsSDKBinary']
 vendored += %w[EzoicConsentCoreBinary EzoicCmpSDKBinary] unless cmp_pod_in_podfile
 vendored.each do |name|
@@ -73,5 +92,20 @@ Pod::Spec.new do |s|
   # template also imports GoogleMobileAds directly.
   ios_sdk['podDependencies'].each do |name, requirement|
     s.dependency name, requirement
+  end
+
+  # From `ezoic.iosSdk.metaPodDependencies`: Google's Meta adapter
+  # (GoogleMobileAdsMediationFacebook, which brings FBAudienceNetwork). Google
+  # Mobile Ads creates the adapter by class name and the `-cocoapods` ads
+  # binary doesn't reference it, so ios/Sources/EzoicAdsPlugin/EzoicMetaLink.swift
+  # does, compiled only under EZOIC_INCLUDE_META. (With Swift Package Manager
+  # the dist package's `EzoicAdsSDK` product links the adapter itself.)
+  if include_meta
+    ios_sdk['metaPodDependencies'].each do |name, requirement|
+      s.dependency name, requirement
+    end
+    s.pod_target_xcconfig = {
+      'SWIFT_ACTIVE_COMPILATION_CONDITIONS' => '$(inherited) EZOIC_INCLUDE_META'
+    }
   end
 end

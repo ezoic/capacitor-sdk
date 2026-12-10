@@ -14,12 +14,19 @@ scripts/build-example-app.sh ads android    # @ezoic/capacitor-sdk alone
 scripts/build-example-app.sh cmp ios-spm    # @ezoic/capacitor-cmp-sdk alone
 scripts/build-example-app.sh both ios-pods  # both together
 scripts/build-example-app.sh ads-without-cmp android  # CMP removed (Gradle exclude)
+scripts/build-example-app.sh ads-without-meta ios-pods  # Meta left out (includeMeta: false)
 ```
 
 The build output must define the native consent types and the built-in CMP
 exactly once (and the ads SDK once unless the case is `cmp`); the script fails
 otherwise. `ads-without-cmp` (Android only) adds the README's Gradle exclude
-and must contain no CMP class; it also builds a minified (R8) release. CI runs every case on every platform. The page
+and must contain no CMP class; it also builds a minified (R8) release. Every
+ads build must also link Google's Meta adapter once (iOS:
+`_OBJC_CLASS_$_GADMediationAdapterFacebook` in `nm`). `ads-without-meta`
+(Android and `ios-pods`) leaves Meta out the way the README documents (the
+Gradle exclude, or `"ezoic": { "includeMeta": false }` in the app's
+`package.json`) and must contain no adapter; on Android it also builds a
+minified release. CI runs every case on every platform it supports. The page
 logs `isBuiltInCmpIncluded` (`[EzoicExample] isBuiltInCmpIncluded=…` in the
 native console).
 

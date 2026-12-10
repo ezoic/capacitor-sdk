@@ -37,14 +37,14 @@ checks stay `null` and nothing is written.
 > tarball:
 >
 > ```sh
-> git clone --depth 1 --branch v1.28.0 https://github.com/ezoic/capacitor-sdk.git
+> git clone --depth 1 --branch v1.28.1 https://github.com/ezoic/capacitor-sdk.git
 > cd capacitor-sdk
 > npm ci
 > cd cmp
 > npm run build
 > npm pack   # also downloads the iOS XCFrameworks the CocoaPods pod vendors
 > # then, in your app:
-> npm install /path/to/capacitor-sdk/cmp/ezoic-capacitor-cmp-sdk-1.28.0.tgz
+> npm install /path/to/capacitor-sdk/cmp/ezoic-capacitor-cmp-sdk-1.28.1.tgz
 > npx cap sync
 > ```
 >

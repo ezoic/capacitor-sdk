@@ -4,6 +4,18 @@ All notable changes to `@ezoic/capacitor-cmp-sdk` are documented here. The
 plugin version tracks the native Ezoic CMP SDKs it wraps (Swift and Kotlin),
 and `@ezoic/capacitor-sdk`, in lockstep.
 
+## 1.28.1
+
+Released in lockstep with `@ezoic/capacitor-sdk` 1.28.1. Uses native SDK
+1.28.1 on Android and iOS. No plugin API change.
+
+- **Native CMP User-Agent:** the native CMP identifies itself with its own
+  User-Agent, `EzoicAppSDK/<version> (Android|iOS <os>)`, on the requests it
+  sends to Ezoic. The plugin makes no HTTP calls of its own.
+- Native pins: Android `com.ezoic.sdk:ezoic-cmp-sdk:1.28.1`; iOS SPM
+  `ezoic-swift-sdk-dist` exactly 1.28.1; CocoaPods vendors the 1.28.1
+  `EzoicConsentCoreBinary` and `EzoicCmpSDKBinary` XCFrameworks.
+
 ## 1.28.0
 
 Released in lockstep with `@ezoic/capacitor-sdk` 1.28.0. Uses native SDK

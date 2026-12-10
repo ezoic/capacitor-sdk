@@ -4,6 +4,19 @@ All notable changes to `@ezoic/capacitor-sdk` are documented here. The plugin
 version tracks the native Ezoic Ads SDKs it wraps (Swift and Kotlin) in
 lockstep.
 
+## 1.28.1
+
+Uses native SDK 1.28.1 on Android and iOS. No plugin API change.
+
+- **Native SDK User-Agent:** the native SDKs identify themselves with their
+  own User-Agent, `EzoicAppSDK/<version> (Android|iOS <os>)`, on the requests
+  they send to Ezoic (before: `okhttp/4.12.0` on Android, the CFNetwork
+  default on iOS). The plugin makes no HTTP calls of its own.
+- Native pins: Android `com.ezoic.sdk:ezoic-ads-sdk:1.28.1`; iOS SPM
+  `ezoic-swift-sdk-dist` exactly 1.28.1; CocoaPods vendors the 1.28.1
+  `EzoicAdsSDKBinary`, `EzoicConsentCoreBinary` and `EzoicCmpSDKBinary`
+  XCFrameworks.
+
 ## 1.28.0
 
 Bug fixes in the plugin. Uses native SDK 1.28.0 on Android and iOS. The only

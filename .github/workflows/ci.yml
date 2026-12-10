@@ -62,6 +62,10 @@ jobs:
   # the built-in CMP (on iOS: the provider class the ads SDK looks up by
   # name). `ads-without-cmp` applies the documented Gradle exclude and must
   # contain no CMP class (Android only: the iOS plugin always links the CMP).
+  # Every default ads build must also link Google's Meta adapter (iOS: `nm`
+  # finds `_OBJC_CLASS_$_GADMediationAdapterFacebook`); `ads-without-meta`
+  # (Android: the documented Gradle exclude; ios-pods: `"includeMeta": false`
+  # in the app's package.json) must not.
   example-app:
     strategy:
       fail-fast: false
@@ -71,6 +75,10 @@ jobs:
         include:
           - platform: android
             case: ads-without-cmp
+          - platform: android
+            case: ads-without-meta
+          - platform: ios-pods
+            case: ads-without-meta
     runs-on: ${{ startsWith(matrix.platform, 'ios') && 'macos-26' || 'ubuntu-latest' }}
     defaults:
       run:

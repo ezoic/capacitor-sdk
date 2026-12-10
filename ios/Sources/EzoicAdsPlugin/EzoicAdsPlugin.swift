@@ -77,6 +77,10 @@ public class EzoicAdsPlugin: CAPPlugin, CAPBridgedPlugin {
   private var fullScreen: EzoicFullScreenAdManager!
 
   override public func load() {
+    #if EZOIC_INCLUDE_META
+    // Links Google's Meta adapter (see EzoicMetaLink.swift).
+    _ = _ezoicMetaAdapterClass
+    #endif
     adViews = EzoicAdViewManager(
       webViewProvider: { [weak self] in self?.bridge?.webView },
       emit: { [weak self] payload in self?.notifyListeners(Self.adViewEvent, data: payload, retainUntilConsumed: true) }

@@ -16,7 +16,7 @@ let package = Package(
         // transitive packages). Pinned exactly, in lockstep with the plugin
         // version: the plugin is built and tested against this native release
         // only, and a later 1.x must not be picked up behind its back.
-        .package(url: "https://github.com/ezoic/ezoic-swift-sdk-dist.git", exact: "1.28.1"),
+        .package(url: "https://github.com/ezoic/ezoic-swift-sdk-dist.git", exact: "1.29.0"),
         // The native-ad template imports GoogleMobileAds directly
         // (NativeAdView, MediaView, NativeAd). GMA 13 to match the SDK.
         .package(

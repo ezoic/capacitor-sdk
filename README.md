@@ -48,7 +48,9 @@ CocoaPods works too, and gets the same native SDK version as SPM. The native
 SDK is no longer published to CocoaPods trunk, so the plugin's pod vendors the
 native `EzoicAdsSDKBinary`, `EzoicConsentCoreBinary` and `EzoicCmpSDKBinary`
 XCFrameworks, which ship in the npm package. It also declares the pods they need: `PrebidMobile`,
-`Google-Mobile-Ads-SDK` and `AmazonPublisherServicesSDK`. With CocoaPods the
+`Google-Mobile-Ads-SDK` and `AmazonPublisherServicesSDK`, plus Google's Meta
+adapter, `GoogleMobileAdsMediationFacebook` (see
+[Meta Audience Network](#meta-audience-network)). With CocoaPods the
 native module is `EzoicAdsSDKBinary` (SPM: `EzoicAdsSDK`). The pod declares
 `static_framework = true`, so the native SDK links statically without changes
 to the `use_frameworks!` line Capacitor puts in your `Podfile`.
@@ -65,8 +67,10 @@ Add your Google Ad Manager application ID to `ios/App/App/Info.plist`:
 Also add every SKAdNetwork ID in Ezoic's combined list,
 [docs.ezoic.com/skadnetworkids.xml](https://docs.ezoic.com/skadnetworkids.xml),
 to `SKAdNetworkItems` in the same `Info.plist`. Apple reads these only from the
-app's `Info.plist`, and buyers whose ID is missing (Amazon, InMobi, Magnite,
-PubMatic and other non-Google buyers) can't use SKAdNetwork attribution. See
+app's `Info.plist`, and buyers whose ID is missing (Amazon, InMobi, Meta,
+Magnite, PubMatic and other non-Google buyers) can't use SKAdNetwork
+attribution. From 1.29.0 check that Meta's `v9wttpbfk9.skadnetwork` and
+`n38lu8286q.skadnetwork` are there. See
 [SKAdNetwork](https://docs.ezoic.com/docs/mobileapps/capacitor/#skadnetwork)
 for a command that adds them.
 
@@ -86,6 +90,71 @@ no changes to your app's Gradle files are needed. If your app sets its own
 Kotlin version (`kotlin_version` in the root `build.gradle`, or the Kotlin
 Gradle plugin on the root buildscript classpath), use Kotlin 2.2 or later: the
 plugin compiles against Google Mobile Ads 25.5.0, which Kotlin 2.1 can't read.
+
+### Meta Audience Network
+
+From 1.29.0 Meta Audience Network bids in Ezoic's Google Ad Manager auctions
+(GAM SDK Bidding) through Google's Meta mediation adapter, on banner,
+interstitial, rewarded and native inventory. It is on by default and needs no
+Meta account, placement IDs or code in the app: Ezoic maps the placements in
+Google Ad Manager, and until those mappings exist the adapter does nothing.
+Meta's impressions report as Google Ad Manager impressions.
+
+| Platform | Included by | Size |
+| --- | --- | --- |
+| Android | `com.ezoic.sdk:ezoic-ads-sdk` 1.29.0 depends on `com.google.ads.mediation:facebook:6.21.0.3` (Meta Audience Network SDK 6.21.0) | about 2.4 MB more in a minified release APK |
+| iOS, SPM | the dist package's `EzoicAdsSDK` product: `googleads-mobile-ios-mediation-meta` 6.21.100 (adapter 6.21.1.0) and `FBAudienceNetwork` 6.21.1 | linked statically into the app binary; nothing extra is embedded |
+| iOS, CocoaPods | the plugin's pod depends on `GoogleMobileAdsMediationFacebook` exactly 6.21.1.0 (`FBAudienceNetwork` 6.21.1, `Google-Mobile-Ads-SDK ~> 13.0`) | as with SPM |
+
+- **SKAdNetwork (iOS):** Meta's IDs `v9wttpbfk9.skadnetwork` and
+  `n38lu8286q.skadnetwork` must be in `SKAdNetworkItems` in
+  `ios/App/App/Info.plist`. Both are in
+  [docs.ezoic.com/skadnetworkids.xml](https://docs.ezoic.com/skadnetworkids.xml).
+  With `debugEnabled`, `initialize` warns when either is missing.
+- **COPPA:** `subjectToCOPPA` / `setSubjectToCOPPA(true)` also set Meta's
+  mixed-audience flag, so Meta serves no ads to users in the United States.
+- **Apps for children under 13:** Meta does not allow its SDK in apps whose
+  primary audience is children under 13
+  ([Meta's COPPA guidance](https://developers.facebook.com/docs/audience-network/optimization/best-practices/coppa)).
+  Such apps must leave Meta out, on both platforms, as below.
+- **GDPR:** Meta is not on the IAB Global Vendor List; Google's Additional
+  Consent provider 89 covers it. The built-in CMP writes `IABTCF_AddtlConsent`
+  for the providers configured for your domain, which must include 89 for
+  consented EEA traffic to reach Meta. With your own CMP, make sure it writes
+  that key and lists provider 89.
+
+#### Leaving Meta out
+
+- **Android:** exclude Google's Meta adapter in `android/app/build.gradle` (the
+  app module, not the root `build.gradle`). The app still builds and minifies
+  with no extra ProGuard / R8 rules, and no Meta classes remain.
+
+  ```groovy
+  configurations.all {
+      exclude group: 'com.google.ads.mediation', module: 'facebook'
+  }
+  ```
+
+- **iOS with CocoaPods:** add `"includeMeta": false` under `"ezoic"` in your
+  app's `package.json` (the one next to `capacitor.config.*`), then run
+  `npx cap sync ios` (which runs `pod install`). The plugin's pod then adds no
+  Meta pod and compiles no reference to the adapter. Without the key, or with
+  `true`, Meta is included.
+
+  ```json
+  {
+    "ezoic": { "includeMeta": false }
+  }
+  ```
+
+- **iOS with Swift Package Manager:** not possible. The plugin's
+  `Package.swift` depends on the dist package's `EzoicAdsSDK` product, which
+  includes Meta, and a plugin's `Package.swift` can't pick a different product
+  per app. An app that must leave Meta out on iOS (for example one aimed
+  primarily at children under 13) uses CocoaPods with
+  `"includeMeta": false`.
+
+Without Meta the SDK works as before and stops reporting Meta as available.
 
 ## Usage
 

@@ -33,4 +33,13 @@ Pod::Spec.new do |s|
   # @ezoic/capacitor-sdk, that pod depends on this one for both frameworks
   # instead of vendoring them again.
   s.vendored_frameworks = frameworks
+
+  # Privacy manifests. From 1.28.0 each framework carries PrivacyInfo.xcprivacy at
+  # its root, but CocoaPods does not copy anything out of a vendored *static*
+  # framework, so on its own the manifest never reaches the app bundle or
+  # Xcode's privacy report. Ship each one in its own resource bundle, as
+  # Google's Google-Mobile-Ads-SDK pod does (GoogleMobileAdsResources.bundle).
+  s.resource_bundles = %w[EzoicConsentCoreBinary EzoicCmpSDKBinary].to_h do |name|
+    [name.sub(/Binary\z/, 'Resources'), ["ios/Frameworks/#{name}.xcframework/ios-arm64/#{name}.framework/PrivacyInfo.xcprivacy"]]
+  end
 end

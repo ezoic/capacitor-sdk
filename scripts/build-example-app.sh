@@ -156,6 +156,20 @@ else
     echo "error: the app loads an Ezoic framework dynamically" >&2
     exit 1
   fi
+  # Each Ezoic framework's privacy manifest (native 1.28.0+) must reach the app
+  # bundle, or Xcode's privacy report leaves it out. SPM embeds the static
+  # binary framework (manifest at its root); the pods ship it in an
+  # Ezoic*Resources.bundle.
+  manifests=(ConsentCore CmpSDK)
+  [ "$CASE" != cmp ] && manifests+=(AdsSDK)
+  for name in "${manifests[@]}"; do
+    found=$(find "$app_bundle" -path "*/Ezoic${name}*/PrivacyInfo.xcprivacy" | wc -l | tr -d ' ')
+    echo "Ezoic${name} privacy manifests in the app: $found"
+    if [ "$found" -lt 1 ]; then
+      echo "error: the Ezoic${name} privacy manifest is not in the app bundle" >&2
+      exit 1
+    fi
+  done
 fi
 
 expected_ads=1

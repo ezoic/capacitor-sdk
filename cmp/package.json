@@ -1,6 +1,6 @@
 {
   "name": "@ezoic/capacitor-cmp-sdk",
-  "version": "1.27.0",
+  "version": "1.28.0",
   "description": "Ezoic's built-in consent management platform (IAB TCF in GDPR regions, US-state privacy) for Capacitor apps of Ezoic publishers that don't use Ezoic ads.",
   "main": "dist/plugin.cjs.js",
   "module": "dist/esm/index.js",
@@ -54,7 +54,7 @@
     "prepack": "npm run fetch:ios"
   },
   "peerDependencies": {
-    "@capacitor/core": ">=7.0.0"
+    "@capacitor/core": ">=7.0.0 <9.0.0"
   },
   "capacitor": {
     "ios": {

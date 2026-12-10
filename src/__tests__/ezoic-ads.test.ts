@@ -219,6 +219,10 @@ describe('consent', () => {
 });
 
 describe('getEzoicErrorCode', () => {
+  it('exposes the native codes the plugin documents', () => {
+    expect(EzoicErrorCode).toEqual({ consentRequired: 5001, loadInProgress: 3007 });
+  });
+
   it('reads data.code first, then a numeric string code', () => {
     expect(getEzoicErrorCode({ code: '5001', data: { code: 5001 } })).toBe(EzoicErrorCode.consentRequired);
     expect(getEzoicErrorCode({ code: '5001' })).toBe(5001);

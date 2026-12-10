@@ -294,6 +294,12 @@ export const EzoicErrorCode = {
    * consent dialog and timed out. Call `EzoicAds.presentConsentIfRequired()`.
    */
   consentRequired: 5001,
+  /**
+   * `loadAd()` was called while a load was already in flight (native 1.28.0+).
+   * The load in flight still reports its own result. Ad views never surface it:
+   * the plugin drops it, so it is no `onError`, no collapse and no failed load.
+   */
+  loadInProgress: 3007,
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -330,6 +336,8 @@ export interface EzoicAdViewEvent {
 
 /** @internal */
 export interface EzoicFullScreenAdEvent {
+  /** The per-instance id passed to `load*Ad`; events are routed by it. */
+  id: string;
   adUnitIdentifier: string;
   type: 'shown' | 'failedToShow' | 'impression' | 'clicked' | 'dismissed' | 'reward';
   message?: string;
@@ -379,12 +387,13 @@ export interface EzoicAdsPlugin {
   setAdViewStyle(options: { id: string; adStyle: EzoicNativeAdStyle }): Promise<void>;
   destroyAdView(options: { id: string }): Promise<void>;
 
-  loadRewardedAd(options: { adUnitIdentifier: string }): Promise<void>;
-  showRewardedAd(options: { adUnitIdentifier: string; rewardName?: string }): Promise<EzoicRewardResult>;
-  destroyRewardedAd(options: { adUnitIdentifier: string }): Promise<void>;
-  loadInterstitialAd(options: { adUnitIdentifier: string }): Promise<void>;
-  showInterstitialAd(options: { adUnitIdentifier: string }): Promise<void>;
-  destroyInterstitialAd(options: { adUnitIdentifier: string }): Promise<void>;
+  /** `id` is a page-unique instance id; native keys the loaded ad and its events by it. */
+  loadRewardedAd(options: { id: string; adUnitIdentifier: string }): Promise<void>;
+  showRewardedAd(options: { id: string; rewardName?: string }): Promise<EzoicRewardResult>;
+  destroyRewardedAd(options: { id: string }): Promise<void>;
+  loadInterstitialAd(options: { id: string; adUnitIdentifier: string }): Promise<void>;
+  showInterstitialAd(options: { id: string }): Promise<void>;
+  destroyInterstitialAd(options: { id: string }): Promise<void>;
 
   loadInstreamAd(options: { adUnitIdentifier: number; contentUrl?: string }): Promise<{ adTagUrl: string }>;
   getInstreamNextAdTagUrl(options: { adUnitIdentifier: number }): Promise<{ adTagUrl: string | null }>;

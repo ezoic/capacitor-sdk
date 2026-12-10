@@ -124,27 +124,27 @@ export class EzoicAdsWeb extends WebPlugin implements EzoicAdsPlugin {
     this.warnOnce();
   }
 
-  async loadRewardedAd(_options: { adUnitIdentifier: string }): Promise<void> {
+  async loadRewardedAd(_options: { id: string; adUnitIdentifier: string }): Promise<void> {
     throw this.unavailable(NOT_AVAILABLE);
   }
 
-  async showRewardedAd(_options: { adUnitIdentifier: string; rewardName?: string }): Promise<EzoicRewardResult> {
+  async showRewardedAd(_options: { id: string; rewardName?: string }): Promise<EzoicRewardResult> {
     throw this.unavailable(NOT_AVAILABLE);
   }
 
-  async destroyRewardedAd(_options: { adUnitIdentifier: string }): Promise<void> {
+  async destroyRewardedAd(_options: { id: string }): Promise<void> {
     this.warnOnce();
   }
 
-  async loadInterstitialAd(_options: { adUnitIdentifier: string }): Promise<void> {
+  async loadInterstitialAd(_options: { id: string; adUnitIdentifier: string }): Promise<void> {
     throw this.unavailable(NOT_AVAILABLE);
   }
 
-  async showInterstitialAd(_options: { adUnitIdentifier: string }): Promise<void> {
+  async showInterstitialAd(_options: { id: string }): Promise<void> {
     throw this.unavailable(NOT_AVAILABLE);
   }
 
-  async destroyInterstitialAd(_options: { adUnitIdentifier: string }): Promise<void> {
+  async destroyInterstitialAd(_options: { id: string }): Promise<void> {
     this.warnOnce();
   }
 

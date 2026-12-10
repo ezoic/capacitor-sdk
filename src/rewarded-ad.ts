@@ -7,7 +7,7 @@ import type {
 import { rewardedAdEvents } from './events';
 import { coerceAdUnitId, mapRewardResult } from './helpers';
 import { EzoicAdsNative } from './plugin';
-import { sessionReady } from './session';
+import { nextInstanceId, sessionReady } from './session';
 
 /**
  * A rewarded ad. Use the static `load` to fetch an ad ahead of time, then call
@@ -27,6 +27,12 @@ export class EzoicRewardedAd {
   /** The Ezoic ad unit identifier this ad was loaded for. */
   readonly adUnitIdentifier: string;
 
+  /**
+   * @internal Page-unique id for this instance. Native keys the loaded ad and
+   * its events by it, so two ads loaded for the same unit stay independent.
+   */
+  readonly id: string;
+
   private listeners: EzoicRewardedAdListeners = {};
   private subscribed = false;
   private readonly onEvent = (event: EzoicFullScreenAdEvent) => this.handleEvent(event);
@@ -35,7 +41,8 @@ export class EzoicRewardedAd {
 
   private constructor(adUnitIdentifier: string) {
     this.adUnitIdentifier = adUnitIdentifier;
-    rewardedAdEvents.subscribe(adUnitIdentifier, this.onEvent);
+    this.id = nextInstanceId('rewarded');
+    rewardedAdEvents.subscribe(this.id, this.onEvent);
     this.subscribed = true;
   }
 
@@ -49,7 +56,7 @@ export class EzoicRewardedAd {
     const ad = new EzoicRewardedAd(id);
     try {
       await sessionReady;
-      await EzoicAdsNative.loadRewardedAd({ adUnitIdentifier: id });
+      await EzoicAdsNative.loadRewardedAd({ id: ad.id, adUnitIdentifier: id });
       return ad;
     } catch (error) {
       ad.release();
@@ -70,7 +77,7 @@ export class EzoicRewardedAd {
    */
   async show(options: EzoicRewardedShowOptions = {}): Promise<EzoicReward | null> {
     const result = await EzoicAdsNative.showRewardedAd({
-      adUnitIdentifier: this.adUnitIdentifier,
+      id: this.id,
       rewardName: options.rewardName,
     });
     return mapRewardResult(result);
@@ -78,7 +85,7 @@ export class EzoicRewardedAd {
 
   /**
    * Releases the ad: drops the listeners and, if the ad was loaded but never
-   * shown, discards the native ad so a new one can be loaded for this unit.
+   * shown, discards the native ad.
    * Safe to call multiple times.
    */
   async destroy(): Promise<void> {
@@ -87,13 +94,13 @@ export class EzoicRewardedAd {
     const wasSpent = this.spent;
     this.release();
     if (!wasSpent) {
-      await EzoicAdsNative.destroyRewardedAd({ adUnitIdentifier: this.adUnitIdentifier }).catch(() => undefined);
+      await EzoicAdsNative.destroyRewardedAd({ id: this.id }).catch(() => undefined);
     }
   }
 
   private release(): void {
     if (this.subscribed) {
-      rewardedAdEvents.unsubscribe(this.adUnitIdentifier, this.onEvent);
+      rewardedAdEvents.unsubscribe(this.id, this.onEvent);
       this.subscribed = false;
     }
     this.listeners = {};

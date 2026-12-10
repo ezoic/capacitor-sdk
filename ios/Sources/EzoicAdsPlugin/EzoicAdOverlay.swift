@@ -62,6 +62,21 @@ enum EzoicAdViewKind: String {
   }
 }
 
+/// Load state of one ad view, driven by `load` calls and the `loaded` /
+/// `failed` events the native view reports. `idle` / `failed` allow `load`
+/// (first load, or a retry after a failure, collapse or no-fill); `loading`
+/// and `loaded` reject it instead of dropping it silently.
+enum EzoicAdViewLoadState {
+  case idle, loading, loaded, failed
+}
+
+/// `EzoicError.loadInProgress.code` (native 1.28.0+): `loadAd()` was called
+/// while a load was in flight. The view reports it as a load failure, but the
+/// load in flight still reports its own result, so it is not the view's load
+/// outcome: no `failed` event, no `.failed` state, no collapse. Compared by
+/// code so the plugin also builds against older native SDKs.
+let ezoicLoadInProgressCode = 3007
+
 enum EzoicPluginError: Error, LocalizedError {
   case invalidArgument(String)
   case invalidState(String)
@@ -109,7 +124,7 @@ final class EzoicAdViewManager {
     var constraints: [NSLayoutConstraint] = []
     var heightConstraint: NSLayoutConstraint?
     var reportedSize: CGSize = .zero
-    var loadStarted = false
+    var loadState = EzoicAdViewLoadState.idle
     var destroyed = false
     var userHidden = false
     var banner: EzoicBannerView?
@@ -196,18 +211,27 @@ final class EzoicAdViewManager {
     applyVisibility(entry)
   }
 
+  /// Starts (or, after a failure, collapse or no-fill, retries) the load.
+  /// Throws — so the JS call rejects — while a load is in flight or once the
+  /// view has an ad. A retry reuses the existing banner / outstream view.
   func load(id: String) throws {
     let entry = try self.entry(id)
-    if entry.loadStarted || entry.destroyed { return }
-    entry.loadStarted = true
+    switch entry.loadState {
+    case .loading: throw EzoicPluginError.invalidState("Ad view \(id) is already loading")
+    case .loaded: throw EzoicPluginError.invalidState("Ad view \(id) already has an ad")
+    case .idle, .failed: entry.loadState = .loading
+    }
     guard entry.adUnitId > 0 else {
       emitEvent(entry, "failed", ["message": "Invalid ad unit identifier: \(entry.rawAdUnitId)", "code": 0])
       return
     }
     switch entry.kind {
-    case .banner: loadBanner(entry)
-    case .outstream: loadOutstream(entry)
-    case .native: loadNative(entry)
+    case .banner:
+      if let banner = entry.banner { reloadBanner(entry, banner) } else { loadBanner(entry) }
+    case .outstream:
+      if let outstream = entry.outstream { outstream.loadAd() } else { loadOutstream(entry) }
+    case .native:
+      loadNative(entry)
     }
   }
 
@@ -347,6 +371,10 @@ final class EzoicAdViewManager {
       view.centerYAnchor.constraint(equalTo: entry.host.centerYAnchor),
     ])
     entry.banner = view
+    reloadBanner(entry, view)
+  }
+
+  private func reloadBanner(_ entry: Entry, _ view: EzoicBannerView) {
     if entry.sizes.isEmpty { view.loadAd() } else { view.loadAd(sizes: entry.sizes) }
   }
 
@@ -359,7 +387,7 @@ final class EzoicAdViewManager {
     }
     func bannerViewDidLoad(_ bannerView: EzoicBannerView) { manager?.emitEvent(entry, "loaded") }
     func bannerView(_ bannerView: EzoicBannerView, didFailToLoadWithError error: EzoicError) {
-      manager?.emitEvent(entry, "failed", ["message": error.localizedDescription, "code": error.code])
+      manager?.emitLoadFailure(entry, error)
     }
     func bannerView(_ bannerView: EzoicBannerView, didChangeSize size: CGSize) {
       manager?.applyReportedSize(entry, size)
@@ -400,7 +428,7 @@ final class EzoicAdViewManager {
     }
     func outstreamViewDidLoad(_ outstreamView: EzoicOutstreamAdView) { manager?.emitEvent(entry, "loaded") }
     func outstreamView(_ outstreamView: EzoicOutstreamAdView, didFailToLoadWithError error: EzoicError) {
-      manager?.emitEvent(entry, "failed", ["message": error.localizedDescription, "code": error.code])
+      manager?.emitLoadFailure(entry, error)
     }
     func outstreamView(_ outstreamView: EzoicOutstreamAdView, didChangeSize size: CGSize) {
       manager?.applyReportedSize(entry, size)
@@ -452,7 +480,7 @@ final class EzoicAdViewManager {
         entry.nativeTemplate = template
         self.emitEvent(entry, "loaded")
       case .failure(let error):
-        self.emitEvent(entry, "failed", ["message": error.localizedDescription, "code": error.code])
+        self.emitLoadFailure(entry, error)
       }
     }
   }
@@ -472,8 +500,20 @@ final class EzoicAdViewManager {
 
   // MARK: - Events
 
+  /// Forwards a native load failure as a `failed` event, except LoadInProgress
+  /// (see `ezoicLoadInProgressCode`), which is dropped.
+  private func emitLoadFailure(_ entry: Entry, _ error: EzoicError) {
+    guard error.code != ezoicLoadInProgressCode else { return }
+    emitEvent(entry, "failed", ["message": error.localizedDescription, "code": error.code])
+  }
+
   private func emitEvent(_ entry: Entry, _ type: String, _ extra: [String: Any] = [:]) {
     if entry.destroyed { return }
+    switch type {
+    case "loaded": entry.loadState = .loaded
+    case "failed": entry.loadState = .failed
+    default: break
+    }
     var payload: [String: Any] = ["id": entry.id, "type": type]
     for (key, value) in extra { payload[key] = value }
     emit(payload)

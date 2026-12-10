@@ -13,8 +13,10 @@ let package = Package(
         // Capacitor 7 and 8 share the same plugin API this package uses.
         .package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", "7.0.0" ..< "9.0.0"),
         // Native Ezoic Ads SDK (pre-built XCFramework + Prebid / GMA / APS
-        // transitive packages). Kept in lockstep with the plugin version.
-        .package(url: "https://github.com/ezoic/ezoic-swift-sdk-dist.git", from: "1.27.0"),
+        // transitive packages). Pinned exactly, in lockstep with the plugin
+        // version: the plugin is built and tested against this native release
+        // only, and a later 1.x must not be picked up behind its back.
+        .package(url: "https://github.com/ezoic/ezoic-swift-sdk-dist.git", exact: "1.28.0"),
         // The native-ad template imports GoogleMobileAds directly
         // (NativeAdView, MediaView, NativeAd). GMA 13 to match the SDK.
         .package(

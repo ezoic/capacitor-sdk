@@ -2,7 +2,7 @@ import type { EzoicFullScreenAdEvent, EzoicInterstitialAdListeners } from './def
 import { interstitialAdEvents } from './events';
 import { coerceAdUnitId } from './helpers';
 import { EzoicAdsNative } from './plugin';
-import { sessionReady } from './session';
+import { nextInstanceId, sessionReady } from './session';
 
 /**
  * An interstitial ad. Use the static `load` to fetch an ad ahead of time, then
@@ -23,6 +23,12 @@ export class EzoicInterstitialAd {
   /** The Ezoic ad unit identifier this ad was loaded for. */
   readonly adUnitIdentifier: string;
 
+  /**
+   * @internal Page-unique id for this instance. Native keys the loaded ad and
+   * its events by it, so two ads loaded for the same unit stay independent.
+   */
+  readonly id: string;
+
   private listeners: EzoicInterstitialAdListeners = {};
   private subscribed = false;
   private readonly onEvent = (event: EzoicFullScreenAdEvent) => this.handleEvent(event);
@@ -31,7 +37,8 @@ export class EzoicInterstitialAd {
 
   private constructor(adUnitIdentifier: string) {
     this.adUnitIdentifier = adUnitIdentifier;
-    interstitialAdEvents.subscribe(adUnitIdentifier, this.onEvent);
+    this.id = nextInstanceId('interstitial');
+    interstitialAdEvents.subscribe(this.id, this.onEvent);
     this.subscribed = true;
   }
 
@@ -45,7 +52,7 @@ export class EzoicInterstitialAd {
     const ad = new EzoicInterstitialAd(id);
     try {
       await sessionReady;
-      await EzoicAdsNative.loadInterstitialAd({ adUnitIdentifier: id });
+      await EzoicAdsNative.loadInterstitialAd({ id: ad.id, adUnitIdentifier: id });
       return ad;
     } catch (error) {
       ad.release();
@@ -64,12 +71,12 @@ export class EzoicInterstitialAd {
    * present.
    */
   async show(): Promise<void> {
-    await EzoicAdsNative.showInterstitialAd({ adUnitIdentifier: this.adUnitIdentifier });
+    await EzoicAdsNative.showInterstitialAd({ id: this.id });
   }
 
   /**
    * Releases the ad: drops the listeners and, if the ad was loaded but never
-   * shown, discards the native ad so a new one can be loaded for this unit.
+   * shown, discards the native ad.
    * Safe to call multiple times.
    */
   async destroy(): Promise<void> {
@@ -78,13 +85,13 @@ export class EzoicInterstitialAd {
     const wasSpent = this.spent;
     this.release();
     if (!wasSpent) {
-      await EzoicAdsNative.destroyInterstitialAd({ adUnitIdentifier: this.adUnitIdentifier }).catch(() => undefined);
+      await EzoicAdsNative.destroyInterstitialAd({ id: this.id }).catch(() => undefined);
     }
   }
 
   private release(): void {
     if (this.subscribed) {
-      interstitialAdEvents.unsubscribe(this.adUnitIdentifier, this.onEvent);
+      interstitialAdEvents.unsubscribe(this.id, this.onEvent);
       this.subscribed = false;
     }
     this.listeners = {};

@@ -16,10 +16,11 @@ beforeEach(() => {
 });
 
 describe('EzoicRewardedAd', () => {
-  it('load resolves an instance and forwards the string id', async () => {
+  it('load resolves an instance and forwards a per-instance id with the string unit id', async () => {
     const ad = await EzoicRewardedAd.load(12345);
     expect(ad.adUnitIdentifier).toBe('12345');
-    expect(plugin.loadRewardedAd).toHaveBeenCalledWith({ adUnitIdentifier: '12345' });
+    expect(ad.id).toMatch(/^ezoic-.+-rewarded-\d+$/);
+    expect(plugin.loadRewardedAd).toHaveBeenCalledWith({ id: ad.id, adUnitIdentifier: '12345' });
   });
 
   it('load rejects and unsubscribes on failure', async () => {
@@ -31,7 +32,7 @@ describe('EzoicRewardedAd', () => {
     const ad = await EzoicRewardedAd.load('1');
     plugin.showRewardedAd.mockResolvedValue({ earned: true, type: 'coins', amount: 10 });
     await expect(ad.show({ rewardName: 'extra-life' })).resolves.toEqual({ type: 'coins', amount: 10 });
-    expect(plugin.showRewardedAd).toHaveBeenCalledWith({ adUnitIdentifier: '1', rewardName: 'extra-life' });
+    expect(plugin.showRewardedAd).toHaveBeenCalledWith({ id: ad.id, rewardName: 'extra-life' });
 
     plugin.showRewardedAd.mockResolvedValue({ earned: false, type: '', amount: 0 });
     await expect(ad.show()).resolves.toBeNull();
@@ -46,9 +47,15 @@ describe('EzoicRewardedAd', () => {
     a.setListeners(aListeners);
     b.setListeners(bListeners);
 
-    plugin.emit('rewardedAdEvent', { adUnitIdentifier: '1', type: 'shown' });
-    plugin.emit('rewardedAdEvent', { adUnitIdentifier: '1', type: 'reward', rewardType: 'coins', rewardAmount: 5 });
-    plugin.emit('rewardedAdEvent', { adUnitIdentifier: '1', type: 'dismissed' });
+    plugin.emit('rewardedAdEvent', { id: a.id, adUnitIdentifier: '1', type: 'shown' });
+    plugin.emit('rewardedAdEvent', {
+      id: a.id,
+      adUnitIdentifier: '1',
+      type: 'reward',
+      rewardType: 'coins',
+      rewardAmount: 5,
+    });
+    plugin.emit('rewardedAdEvent', { id: a.id, adUnitIdentifier: '1', type: 'dismissed' });
 
     expect(aListeners.onShown).toHaveBeenCalledTimes(1);
     expect(aListeners.onUserEarnedReward).toHaveBeenCalledWith({ type: 'coins', amount: 5 });
@@ -56,19 +63,53 @@ describe('EzoicRewardedAd', () => {
     expect(bListeners.onShown).not.toHaveBeenCalled();
   });
 
-  it('a rejected duplicate load does not drop the live instance for the same unit', async () => {
+  it('two instances for the same unit get distinct ids and never share events', async () => {
+    const a = await EzoicRewardedAd.load('105');
+    const b = await EzoicRewardedAd.load('105');
+    await flush();
+    expect(a.id).not.toBe(b.id);
+    expect(plugin.loadRewardedAd).toHaveBeenNthCalledWith(1, { id: a.id, adUnitIdentifier: '105' });
+    expect(plugin.loadRewardedAd).toHaveBeenNthCalledWith(2, { id: b.id, adUnitIdentifier: '105' });
+
+    const aListeners = { onShown: vi.fn(), onDismissed: vi.fn() };
+    const bListeners = { onShown: vi.fn(), onDismissed: vi.fn() };
+    a.setListeners(aListeners);
+    b.setListeners(bListeners);
+
+    plugin.emit('rewardedAdEvent', { id: a.id, adUnitIdentifier: '105', type: 'shown' });
+    plugin.emit('rewardedAdEvent', { id: a.id, adUnitIdentifier: '105', type: 'dismissed' });
+    expect(aListeners.onShown).toHaveBeenCalledTimes(1);
+    expect(aListeners.onDismissed).toHaveBeenCalledTimes(1);
+    expect(bListeners.onShown).not.toHaveBeenCalled();
+    expect(bListeners.onDismissed).not.toHaveBeenCalled();
+
+    // b is still live and addressable by its own id after a is spent.
+    await b.show();
+    expect(plugin.showRewardedAd).toHaveBeenLastCalledWith({ id: b.id, rewardName: undefined });
+    await b.destroy();
+    expect(plugin.destroyRewardedAd).toHaveBeenCalledWith({ id: b.id });
+  });
+
+  it('a failed load does not drop a live instance for the same unit', async () => {
     const live = await EzoicRewardedAd.load('105');
     await flush();
-    const listeners = { onShown: vi.fn(), onDismissed: vi.fn() };
+    const listeners = { onShown: vi.fn() };
     live.setListeners(listeners);
 
-    plugin.loadRewardedAd.mockRejectedValueOnce(new Error('An ad is already loaded/loading for ad unit 105'));
-    await expect(EzoicRewardedAd.load('105')).rejects.toThrow('already loaded');
+    plugin.loadRewardedAd.mockRejectedValueOnce(new Error('No fill'));
+    await expect(EzoicRewardedAd.load('105')).rejects.toThrow('No fill');
 
-    plugin.emit('rewardedAdEvent', { adUnitIdentifier: '105', type: 'shown' });
-    plugin.emit('rewardedAdEvent', { adUnitIdentifier: '105', type: 'dismissed' });
+    plugin.emit('rewardedAdEvent', { id: live.id, adUnitIdentifier: '105', type: 'shown' });
     expect(listeners.onShown).toHaveBeenCalledTimes(1);
-    expect(listeners.onDismissed).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores events keyed only by ad unit (the pre-1.28 wire shape)', async () => {
+    const ad = await EzoicRewardedAd.load('1');
+    await flush();
+    const onShown = vi.fn();
+    ad.setListeners({ onShown });
+    plugin.emit('rewardedAdEvent', { adUnitIdentifier: '1', type: 'shown' });
+    expect(onShown).not.toHaveBeenCalled();
   });
 
   it('dismissal is terminal: no further events, destroy skips the native call', async () => {
@@ -77,8 +118,8 @@ describe('EzoicRewardedAd', () => {
     const onDismissed = vi.fn();
     const onImpression = vi.fn();
     ad.setListeners({ onDismissed, onImpression });
-    plugin.emit('rewardedAdEvent', { adUnitIdentifier: '1', type: 'dismissed' });
-    plugin.emit('rewardedAdEvent', { adUnitIdentifier: '1', type: 'impression' });
+    plugin.emit('rewardedAdEvent', { id: ad.id, adUnitIdentifier: '1', type: 'dismissed' });
+    plugin.emit('rewardedAdEvent', { id: ad.id, adUnitIdentifier: '1', type: 'impression' });
     expect(onDismissed).toHaveBeenCalledTimes(1);
     expect(onImpression).not.toHaveBeenCalled();
     await ad.destroy();
@@ -90,14 +131,20 @@ describe('EzoicRewardedAd', () => {
     await flush();
     const onFailedToShow = vi.fn();
     ad.setListeners({ onFailedToShow });
-    plugin.emit('rewardedAdEvent', { adUnitIdentifier: '1', type: 'failedToShow', message: 'not ready', code: 1010 });
+    plugin.emit('rewardedAdEvent', {
+      id: ad.id,
+      adUnitIdentifier: '1',
+      type: 'failedToShow',
+      message: 'not ready',
+      code: 1010,
+    });
     expect(onFailedToShow).toHaveBeenCalledWith({ message: 'not ready', code: 1010 });
   });
 
   it('destroy of an unshown ad releases the native ad', async () => {
     const ad = await EzoicRewardedAd.load('1');
     await ad.destroy();
-    expect(plugin.destroyRewardedAd).toHaveBeenCalledWith({ adUnitIdentifier: '1' });
+    expect(plugin.destroyRewardedAd).toHaveBeenCalledWith({ id: ad.id });
     // Idempotent, and a native rejection is swallowed.
     plugin.destroyRewardedAd.mockRejectedValue(new Error('gone'));
     await expect(ad.destroy()).resolves.toBeUndefined();
@@ -105,11 +152,12 @@ describe('EzoicRewardedAd', () => {
 });
 
 describe('EzoicInterstitialAd', () => {
-  it('load and show forward the id; show resolves on dismissal', async () => {
+  it('load and show forward the instance id; show resolves on dismissal', async () => {
     const ad = await EzoicInterstitialAd.load('3');
     await expect(ad.show()).resolves.toBeUndefined();
-    expect(plugin.loadInterstitialAd).toHaveBeenCalledWith({ adUnitIdentifier: '3' });
-    expect(plugin.showInterstitialAd).toHaveBeenCalledWith({ adUnitIdentifier: '3' });
+    expect(ad.id).toMatch(/^ezoic-.+-interstitial-\d+$/);
+    expect(plugin.loadInterstitialAd).toHaveBeenCalledWith({ id: ad.id, adUnitIdentifier: '3' });
+    expect(plugin.showInterstitialAd).toHaveBeenCalledWith({ id: ad.id });
   });
 
   it('load rejects on failure', async () => {
@@ -128,10 +176,9 @@ describe('EzoicInterstitialAd', () => {
       onDismissed: vi.fn(),
     };
     ad.setListeners(listeners);
-    plugin.emit('interstitialAdEvent', { adUnitIdentifier: '3', type: 'shown' });
-    plugin.emit('interstitialAdEvent', { adUnitIdentifier: '3', type: 'impression' });
-    plugin.emit('interstitialAdEvent', { adUnitIdentifier: '3', type: 'clicked' });
-    plugin.emit('interstitialAdEvent', { adUnitIdentifier: '3', type: 'dismissed' });
+    for (const type of ['shown', 'impression', 'clicked', 'dismissed']) {
+      plugin.emit('interstitialAdEvent', { id: ad.id, adUnitIdentifier: '3', type });
+    }
     expect(listeners.onShown).toHaveBeenCalledTimes(1);
     expect(listeners.onImpression).toHaveBeenCalledTimes(1);
     expect(listeners.onClicked).toHaveBeenCalledTimes(1);
@@ -139,11 +186,26 @@ describe('EzoicInterstitialAd', () => {
     expect(listeners.onFailedToShow).not.toHaveBeenCalled();
   });
 
+  it('two instances for the same unit never share events', async () => {
+    const a = await EzoicInterstitialAd.load('3');
+    const b = await EzoicInterstitialAd.load('3');
+    await flush();
+    expect(a.id).not.toBe(b.id);
+    const aDismissed = vi.fn();
+    const bDismissed = vi.fn();
+    a.setListeners({ onDismissed: aDismissed });
+    b.setListeners({ onDismissed: bDismissed });
+    plugin.emit('interstitialAdEvent', { id: b.id, adUnitIdentifier: '3', type: 'dismissed' });
+    expect(bDismissed).toHaveBeenCalledTimes(1);
+    expect(aDismissed).not.toHaveBeenCalled();
+  });
+
   it('destroy of an unshown ad releases the native ad once', async () => {
     const ad = await EzoicInterstitialAd.load('3');
     await ad.destroy();
     await ad.destroy();
     expect(plugin.destroyInterstitialAd).toHaveBeenCalledTimes(1);
+    expect(plugin.destroyInterstitialAd).toHaveBeenCalledWith({ id: ad.id });
   });
 });
 

@@ -7,9 +7,12 @@ import EzoicAdsSDK
 import EzoicAdsSDKBinary
 #endif
 
-/// Rewarded, interstitial and instream ads, keyed by ad unit id. Mirrors the
-/// React Native implementation: a loaded ad waits in a dictionary until
-/// `show`, whose call is settled from the delegate (dismiss = resolve,
+/// Rewarded and interstitial ads are keyed by a per-instance id generated in
+/// JS (`ezoic-<page>-rewarded-<n>`), not by ad unit, so two ads loaded for the
+/// same unit are independent; every event carries that `id` (plus the
+/// `adUnitIdentifier`) and JS routes it to the matching instance. Instream ads
+/// stay keyed by ad unit. A loaded ad waits in a dictionary until `show`,
+/// whose call is settled from the delegate (dismiss = resolve,
 /// failed-to-present = reject). Every method runs on the main thread (the
 /// plugin dispatches there); the native SDK delivers delegate callbacks on
 /// main as well.
@@ -30,13 +33,17 @@ final class EzoicFullScreenAdManager: NSObject {
   private let emitRewarded: ([String: Any]) -> Void
   private let emitInterstitial: ([String: Any]) -> Void
 
-  private var rewardedAds: [Int: EzoicRewardedAd] = [:]
-  private var pendingRewardShows: [Int: PendingRewardShow] = [:]
-  private var loadingRewarded: Set<Int> = []
+  /// Identity token for one in-flight load; a load whose token was dropped
+  /// (destroy / reset) discards its ad on completion.
+  private final class LoadToken {}
 
-  private var interstitialAds: [Int: EzoicInterstitialAd] = [:]
-  private var pendingInterstitialShows: [Int: PendingCall] = [:]
-  private var loadingInterstitial: Set<Int> = []
+  private var rewardedAds: [String: EzoicRewardedAd] = [:]
+  private var pendingRewardShows: [String: PendingRewardShow] = [:]
+  private var loadingRewarded: [String: LoadToken] = [:]
+
+  private var interstitialAds: [String: EzoicInterstitialAd] = [:]
+  private var pendingInterstitialShows: [String: PendingCall] = [:]
+  private var loadingInterstitial: [String: LoadToken] = [:]
 
   /// Instream is multi-use and NOT auto-destroying, so each controller is
   /// retained across load cycles until `destroyInstream` or teardown.
@@ -54,19 +61,26 @@ final class EzoicFullScreenAdManager: NSObject {
 
   // MARK: - Rewarded
 
-  func loadRewarded(_ rawId: String, call: CAPPluginCall) {
-    guard let id = Int(rawId), id > 0 else {
-      call.rejectPlugin("Invalid adUnitIdentifier: \(rawId)")
+  func loadRewarded(id: String, rawAdUnit: String, call: CAPPluginCall) {
+    guard let adUnit = Int(rawAdUnit), adUnit > 0 else {
+      call.rejectPlugin("Invalid adUnitIdentifier: \(rawAdUnit)")
       return
     }
-    if rewardedAds[id] != nil || loadingRewarded.contains(id) {
-      call.rejectPlugin("An ad is already loaded/loading for ad unit \(rawId)")
+    if rewardedAds[id] != nil || loadingRewarded[id] != nil {
+      call.rejectPlugin("Rewarded ad \(id) is already loaded or loading")
       return
     }
-    loadingRewarded.insert(id)
-    EzoicRewardedAd.load(adUnitIdentifier: id) { [weak self] result in
+    let token = LoadToken()
+    loadingRewarded[id] = token
+    EzoicRewardedAd.load(adUnitIdentifier: adUnit) { [weak self] result in
       guard let self = self else { return }
-      self.loadingRewarded.remove(id)
+      // Destroyed or reset while loading: release the ad and fail the call.
+      guard self.loadingRewarded[id] === token else {
+        if case .success(let ad) = result { ad.destroy() }
+        call.rejectPlugin("Rewarded ad \(id) was destroyed while loading")
+        return
+      }
+      self.loadingRewarded.removeValue(forKey: id)
       switch result {
       case .success(let ad):
         ad.delegate = self
@@ -78,13 +92,13 @@ final class EzoicFullScreenAdManager: NSObject {
     }
   }
 
-  func showRewarded(_ rawId: String, rewardName: String?, call: CAPPluginCall) {
-    guard let id = Int(rawId), let ad = rewardedAds[id] else {
-      call.rejectPlugin("Rewarded ad not loaded for \(rawId)")
+  func showRewarded(id: String, rewardName: String?, call: CAPPluginCall) {
+    guard let ad = rewardedAds[id] else {
+      call.rejectPlugin("Rewarded ad \(id) is not loaded")
       return
     }
     if pendingRewardShows[id] != nil {
-      call.rejectPlugin("A show is already in progress for ad unit \(rawId)")
+      call.rejectPlugin("A show is already in progress for rewarded ad \(id)")
       return
     }
     let pending = PendingRewardShow(call: call)
@@ -95,36 +109,47 @@ final class EzoicFullScreenAdManager: NSObject {
     }
   }
 
-  /// Releases a loaded-but-unshown rewarded ad so the unit can be loaded again.
-  func destroyRewarded(_ rawId: String) {
-    guard let id = Int(rawId), pendingRewardShows[id] == nil else { return }
+  /// Releases a loaded-but-unshown rewarded ad, or abandons an in-flight load.
+  func destroyRewarded(id: String) {
+    loadingRewarded.removeValue(forKey: id)
+    guard pendingRewardShows[id] == nil else { return }
     if let ad = rewardedAds.removeValue(forKey: id) {
       ad.delegate = nil
       ad.destroy()
     }
   }
 
-  private func emitRewardedEvent(_ ad: EzoicRewardedAd, _ type: String, _ extra: [String: Any] = [:]) {
-    var body: [String: Any] = ["adUnitIdentifier": String(ad.adUnitIdentifier), "type": type]
+  private func instanceId(of ad: EzoicRewardedAd) -> String? {
+    rewardedAds.first(where: { $0.value === ad })?.key
+  }
+
+  private func emitRewardedEvent(_ id: String, _ ad: EzoicRewardedAd, _ type: String, _ extra: [String: Any] = [:]) {
+    var body: [String: Any] = ["id": id, "adUnitIdentifier": String(ad.adUnitIdentifier), "type": type]
     for (key, value) in extra { body[key] = value }
     emitRewarded(body)
   }
 
   // MARK: - Interstitial
 
-  func loadInterstitial(_ rawId: String, call: CAPPluginCall) {
-    guard let id = Int(rawId), id > 0 else {
-      call.rejectPlugin("Invalid adUnitIdentifier: \(rawId)")
+  func loadInterstitial(id: String, rawAdUnit: String, call: CAPPluginCall) {
+    guard let adUnit = Int(rawAdUnit), adUnit > 0 else {
+      call.rejectPlugin("Invalid adUnitIdentifier: \(rawAdUnit)")
       return
     }
-    if interstitialAds[id] != nil || loadingInterstitial.contains(id) {
-      call.rejectPlugin("An ad is already loaded/loading for ad unit \(rawId)")
+    if interstitialAds[id] != nil || loadingInterstitial[id] != nil {
+      call.rejectPlugin("Interstitial ad \(id) is already loaded or loading")
       return
     }
-    loadingInterstitial.insert(id)
-    EzoicInterstitialAd.load(adUnitIdentifier: id) { [weak self] result in
+    let token = LoadToken()
+    loadingInterstitial[id] = token
+    EzoicInterstitialAd.load(adUnitIdentifier: adUnit) { [weak self] result in
       guard let self = self else { return }
-      self.loadingInterstitial.remove(id)
+      guard self.loadingInterstitial[id] === token else {
+        if case .success(let ad) = result { ad.destroy() }
+        call.rejectPlugin("Interstitial ad \(id) was destroyed while loading")
+        return
+      }
+      self.loadingInterstitial.removeValue(forKey: id)
       switch result {
       case .success(let ad):
         ad.delegate = self
@@ -136,30 +161,35 @@ final class EzoicFullScreenAdManager: NSObject {
     }
   }
 
-  func showInterstitial(_ rawId: String, call: CAPPluginCall) {
-    guard let id = Int(rawId), let ad = interstitialAds[id] else {
-      call.rejectPlugin("Interstitial ad not loaded for \(rawId)")
+  func showInterstitial(id: String, call: CAPPluginCall) {
+    guard let ad = interstitialAds[id] else {
+      call.rejectPlugin("Interstitial ad \(id) is not loaded")
       return
     }
     if pendingInterstitialShows[id] != nil {
-      call.rejectPlugin("A show is already in progress for ad unit \(rawId)")
+      call.rejectPlugin("A show is already in progress for interstitial ad \(id)")
       return
     }
     pendingInterstitialShows[id] = PendingCall(call: call)
     ad.show(from: nil)
   }
 
-  /// Releases a loaded-but-unshown interstitial so the unit can be loaded again.
-  func destroyInterstitial(_ rawId: String) {
-    guard let id = Int(rawId), pendingInterstitialShows[id] == nil else { return }
+  /// Releases a loaded-but-unshown interstitial, or abandons an in-flight load.
+  func destroyInterstitial(id: String) {
+    loadingInterstitial.removeValue(forKey: id)
+    guard pendingInterstitialShows[id] == nil else { return }
     if let ad = interstitialAds.removeValue(forKey: id) {
       ad.delegate = nil
       ad.destroy()
     }
   }
 
-  private func emitInterstitialEvent(_ ad: EzoicInterstitialAd, _ type: String, _ extra: [String: Any] = [:]) {
-    var body: [String: Any] = ["adUnitIdentifier": String(ad.adUnitIdentifier), "type": type]
+  private func instanceId(of ad: EzoicInterstitialAd) -> String? {
+    interstitialAds.first(where: { $0.value === ad })?.key
+  }
+
+  private func emitInterstitialEvent(_ id: String, _ ad: EzoicInterstitialAd, _ type: String, _ extra: [String: Any] = [:]) {
+    var body: [String: Any] = ["id": id, "adUnitIdentifier": String(ad.adUnitIdentifier), "type": type]
     for (key, value) in extra { body[key] = value }
     emitInterstitial(body)
   }
@@ -208,6 +238,10 @@ final class EzoicFullScreenAdManager: NSObject {
   // MARK: - Teardown
 
   func destroyAll() {
+    // In-flight loads find their token gone and release the ad on completion.
+    loadingRewarded.removeAll()
+    loadingInterstitial.removeAll()
+
     for (_, pending) in pendingRewardShows where !pending.settled {
       pending.settled = true
       pending.call.rejectPlugin("Plugin was destroyed while showing")
@@ -242,14 +276,17 @@ final class EzoicFullScreenAdManager: NSObject {
 
 // MARK: - EzoicRewardedAdDelegate
 
+// Each callback maps the native ad back to its instance id. An ad no longer
+// in the dictionary (destroyed) emits nothing.
 extension EzoicFullScreenAdManager: EzoicRewardedAdDelegate {
   func rewardedAdDidPresent(_ rewardedAd: EzoicRewardedAd) {
-    emitRewardedEvent(rewardedAd, "shown")
+    guard let id = instanceId(of: rewardedAd) else { return }
+    emitRewardedEvent(id, rewardedAd, "shown")
   }
 
   func rewardedAd(_ rewardedAd: EzoicRewardedAd, didFailToPresentWithError error: EzoicError) {
-    emitRewardedEvent(rewardedAd, "failedToShow", ["message": error.localizedDescription, "code": error.code])
-    let id = rewardedAd.adUnitIdentifier
+    guard let id = instanceId(of: rewardedAd) else { return }
+    emitRewardedEvent(id, rewardedAd, "failedToShow", ["message": error.localizedDescription, "code": error.code])
     rewardedAds.removeValue(forKey: id)
     if let pending = pendingRewardShows.removeValue(forKey: id), !pending.settled {
       pending.settled = true
@@ -258,21 +295,24 @@ extension EzoicFullScreenAdManager: EzoicRewardedAdDelegate {
   }
 
   func rewardedAdDidRecordImpression(_ rewardedAd: EzoicRewardedAd) {
-    emitRewardedEvent(rewardedAd, "impression")
+    guard let id = instanceId(of: rewardedAd) else { return }
+    emitRewardedEvent(id, rewardedAd, "impression")
   }
 
   func rewardedAdDidRecordClick(_ rewardedAd: EzoicRewardedAd) {
-    emitRewardedEvent(rewardedAd, "clicked")
+    guard let id = instanceId(of: rewardedAd) else { return }
+    emitRewardedEvent(id, rewardedAd, "clicked")
   }
 
   func rewardedAd(_ rewardedAd: EzoicRewardedAd, userDidEarn reward: EzoicReward) {
-    emitRewardedEvent(rewardedAd, "reward", ["rewardType": reward.type, "rewardAmount": reward.amount])
-    pendingRewardShows[rewardedAd.adUnitIdentifier]?.reward = reward
+    guard let id = instanceId(of: rewardedAd) else { return }
+    emitRewardedEvent(id, rewardedAd, "reward", ["rewardType": reward.type, "rewardAmount": reward.amount])
+    pendingRewardShows[id]?.reward = reward
   }
 
   func rewardedAdDidDismiss(_ rewardedAd: EzoicRewardedAd) {
-    emitRewardedEvent(rewardedAd, "dismissed")
-    let id = rewardedAd.adUnitIdentifier
+    guard let id = instanceId(of: rewardedAd) else { return }
+    emitRewardedEvent(id, rewardedAd, "dismissed")
     rewardedAds.removeValue(forKey: id)
     if let pending = pendingRewardShows.removeValue(forKey: id), !pending.settled {
       pending.settled = true
@@ -290,12 +330,13 @@ extension EzoicFullScreenAdManager: EzoicRewardedAdDelegate {
 
 extension EzoicFullScreenAdManager: EzoicInterstitialAdDelegate {
   func interstitialAdDidPresent(_ interstitialAd: EzoicInterstitialAd) {
-    emitInterstitialEvent(interstitialAd, "shown")
+    guard let id = instanceId(of: interstitialAd) else { return }
+    emitInterstitialEvent(id, interstitialAd, "shown")
   }
 
   func interstitialAd(_ interstitialAd: EzoicInterstitialAd, didFailToPresentWithError error: EzoicError) {
-    emitInterstitialEvent(interstitialAd, "failedToShow", ["message": error.localizedDescription, "code": error.code])
-    let id = interstitialAd.adUnitIdentifier
+    guard let id = instanceId(of: interstitialAd) else { return }
+    emitInterstitialEvent(id, interstitialAd, "failedToShow", ["message": error.localizedDescription, "code": error.code])
     interstitialAds.removeValue(forKey: id)
     if let pending = pendingInterstitialShows.removeValue(forKey: id), !pending.settled {
       pending.settled = true
@@ -304,16 +345,18 @@ extension EzoicFullScreenAdManager: EzoicInterstitialAdDelegate {
   }
 
   func interstitialAdDidRecordImpression(_ interstitialAd: EzoicInterstitialAd) {
-    emitInterstitialEvent(interstitialAd, "impression")
+    guard let id = instanceId(of: interstitialAd) else { return }
+    emitInterstitialEvent(id, interstitialAd, "impression")
   }
 
   func interstitialAdDidRecordClick(_ interstitialAd: EzoicInterstitialAd) {
-    emitInterstitialEvent(interstitialAd, "clicked")
+    guard let id = instanceId(of: interstitialAd) else { return }
+    emitInterstitialEvent(id, interstitialAd, "clicked")
   }
 
   func interstitialAdDidDismiss(_ interstitialAd: EzoicInterstitialAd) {
-    emitInterstitialEvent(interstitialAd, "dismissed")
-    let id = interstitialAd.adUnitIdentifier
+    guard let id = instanceId(of: interstitialAd) else { return }
+    emitInterstitialEvent(id, interstitialAd, "dismissed")
     interstitialAds.removeValue(forKey: id)
     if let pending = pendingInterstitialShows.removeValue(forKey: id), !pending.settled {
       pending.settled = true

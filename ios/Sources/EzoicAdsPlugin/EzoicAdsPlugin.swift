@@ -28,7 +28,8 @@ public let _ezoicCapacitorBuiltInCmpProviderClass: AnyClass = BuiltInCmpProvider
 /// rejected.
 ///
 /// Events: `adViewEvent` (`{id, type, ...}`), `rewardedAdEvent` and
-/// `interstitialAdEvent` (`{adUnitIdentifier, type, ...}`).
+/// `interstitialAdEvent` (`{id, adUnitIdentifier, type, ...}`, keyed by the
+/// per-instance `id` JS passes to `load*Ad`).
 @objc(EzoicAdsPlugin)
 public class EzoicAdsPlugin: CAPPlugin, CAPBridgedPlugin {
   public let identifier = "EzoicAdsPlugin"
@@ -415,20 +416,20 @@ public class EzoicAdsPlugin: CAPPlugin, CAPBridgedPlugin {
   // MARK: - Rewarded
 
   @objc func loadRewardedAd(_ call: CAPPluginCall) {
-    guard let id = requireAdUnit(call) else { return }
-    onMain { [weak self] in self?.fullScreen.loadRewarded(id, call: call) }
+    guard let id = requireInstanceId(call), let adUnit = requireAdUnit(call) else { return }
+    onMain { [weak self] in self?.fullScreen.loadRewarded(id: id, rawAdUnit: adUnit, call: call) }
   }
 
   @objc func showRewardedAd(_ call: CAPPluginCall) {
-    guard let id = requireAdUnit(call) else { return }
+    guard let id = requireInstanceId(call) else { return }
     let rewardName = call.getString("rewardName")
-    onMain { [weak self] in self?.fullScreen.showRewarded(id, rewardName: rewardName, call: call) }
+    onMain { [weak self] in self?.fullScreen.showRewarded(id: id, rewardName: rewardName, call: call) }
   }
 
   @objc func destroyRewardedAd(_ call: CAPPluginCall) {
-    guard let id = requireAdUnit(call) else { return }
+    guard let id = requireInstanceId(call) else { return }
     onMain { [weak self] in
-      self?.fullScreen.destroyRewarded(id)
+      self?.fullScreen.destroyRewarded(id: id)
       call.resolve()
     }
   }
@@ -436,19 +437,19 @@ public class EzoicAdsPlugin: CAPPlugin, CAPBridgedPlugin {
   // MARK: - Interstitial
 
   @objc func loadInterstitialAd(_ call: CAPPluginCall) {
-    guard let id = requireAdUnit(call) else { return }
-    onMain { [weak self] in self?.fullScreen.loadInterstitial(id, call: call) }
+    guard let id = requireInstanceId(call), let adUnit = requireAdUnit(call) else { return }
+    onMain { [weak self] in self?.fullScreen.loadInterstitial(id: id, rawAdUnit: adUnit, call: call) }
   }
 
   @objc func showInterstitialAd(_ call: CAPPluginCall) {
-    guard let id = requireAdUnit(call) else { return }
-    onMain { [weak self] in self?.fullScreen.showInterstitial(id, call: call) }
+    guard let id = requireInstanceId(call) else { return }
+    onMain { [weak self] in self?.fullScreen.showInterstitial(id: id, call: call) }
   }
 
   @objc func destroyInterstitialAd(_ call: CAPPluginCall) {
-    guard let id = requireAdUnit(call) else { return }
+    guard let id = requireInstanceId(call) else { return }
     onMain { [weak self] in
-      self?.fullScreen.destroyInterstitial(id)
+      self?.fullScreen.destroyInterstitial(id: id)
       call.resolve()
     }
   }
@@ -490,6 +491,15 @@ public class EzoicAdsPlugin: CAPPlugin, CAPBridgedPlugin {
   }
 
   // MARK: - Helpers
+
+  /// The per-instance id JS generates for a rewarded / interstitial ad.
+  private func requireInstanceId(_ call: CAPPluginCall) -> String? {
+    guard let id = call.getString("id"), !id.isEmpty else {
+      call.rejectPlugin("Missing `id`.")
+      return nil
+    }
+    return id
+  }
 
   private func requireAdUnit(_ call: CAPPluginCall) -> String? {
     guard let id = call.getString("adUnitIdentifier"), !id.isEmpty else {

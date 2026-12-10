@@ -21,9 +21,12 @@ internal class EzoicInstreamAdManager(private val context: Context) {
   private val controllers = HashMap<Int, EzoicInstreamAd>()
 
   /**
-   * In-flight loads. Doubles as the duplicate-load guard: the native `load`
-   * is a SILENT no-op while already loading, so an overlapping load must be
-   * rejected here or its call hangs forever.
+   * In-flight loads. Doubles as the duplicate-load guard: an overlapping
+   * native `load` is either a silent no-op (before 1.28.0) or answered with
+   * LoadInProgress (3007) on its own listener while the first load's listener
+   * gets the result, so an overlapping load is rejected here first. Each load
+   * has its own listener, so a 3007 that does arrive is the outcome of that
+   * call and rejects it (with code 3007), never the load in flight.
    */
   private val loading = HashMap<Int, PendingLoad>()
 

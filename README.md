@@ -11,8 +11,9 @@ and the `EzoicInstreamAd` controller. On the web every call is a safe no-op.
 
 Apps that don't show Ezoic ads but want Ezoic's consent management (TCF in GDPR
 regions, US-state privacy) use
-[`@ezoic/capacitor-cmp-sdk`](cmp/README.md) instead. Use one package, not
-both: this one already includes the CMP. If an app does install both, keep them
+[`@ezoic/capacitor-cmp-sdk`](cmp/README.md) instead (not on npm yet: its
+README explains how to build and install it from this repository). Use one
+package, not both: this one already includes the CMP. If an app does install both, keep them
 at the same version: the iOS pod pins the CMP package exactly, so a mismatch
 fails `pod install`.
 
@@ -125,6 +126,14 @@ await banner.load();
 await banner.destroy();
 ```
 
+`load()` starts the first load; the view then refreshes itself, so call it
+once per fill. If the load fails (`onError`, including a no-fill that
+collapsed the view), call `load()` again on the same view to retry. `load()`
+rejects while a load is in flight or once the view has an ad. The native
+`LoadInProgress` error (`EzoicErrorCode.loadInProgress`, 3007), which only says
+that a load overlapped one already running, is never delivered to `onError`
+and never collapses the view; the running load reports its own result.
+
 `adUnitIdentifier` is a string (or number) coerced to a native integer. `size`
 is a `"WxH"` string or comma-separated list (e.g. `"300x250"`,
 `"300x250,320x50"`). `collapseOnNoFill` (default `true`) collapses the view to
@@ -147,9 +156,14 @@ goes is its *placement*:
 
 | Placement | |
 |---|---|
-| `{ position: 'bottom', margin?, width?, height? }` | Anchored to the bottom safe-area edge, horizontally centred. Default. |
-| `{ position: 'top', margin?, width?, height? }` | Same, anchored to the top. |
+| `{ position: 'bottom', margin?, width?, height? }` | Anchored to the bottom safe-area edge (above the navigation bar and clear of any display cutout), horizontally centred. Default. |
+| `{ position: 'top', margin?, width?, height? }` | Same, anchored to the top (below the status bar). |
 | `{ position: 'inline', frame: { x, y, width, height } }` | An exact frame in CSS px relative to the viewport. |
+
+On Android, `top` and `bottom` views stay clear of the system bars and the
+display cutout even when the WebView is drawn edge-to-edge (the default from
+Android 15); when your app already keeps the WebView inside the bars, no extra
+space is added. `margin` is added on top of the safe-area inset.
 
 Banners default to the creative's size; outstream and native views default to
 full width and a height of 250 / 300 px. `setPlacement()` moves a view at any
@@ -276,7 +290,10 @@ if (reward) grantCoins(reward.amount);
 
 A rewarded ad is single-use: `show()` resolves with the earned `EzoicReward`
 (or `null` if the user dismissed it early) once the ad closes, and rejects if
-it could not be presented. Load a new one for the next show.
+it could not be presented. Load a new one for the next show. Each loaded ad
+is independent, even for the same ad unit: you can load the next one while
+the current one is still waiting to be shown, and each instance only receives
+its own events.
 
 From 1.25.0 the native SDKs deprecate the rewarded load method with an ad unit
 identifier. This Capacitor plugin still requires the identifier in

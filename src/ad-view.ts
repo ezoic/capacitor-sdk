@@ -12,12 +12,11 @@ import type {
   EzoicNativeAdStyle,
   EzoicOutstreamAdOptions,
 } from './definitions';
+import { EzoicErrorCode } from './definitions';
 import { adViewEvents } from './events';
 import { coerceAdUnitId, normalizeNativeAdStyle, normalizePlacement, normalizeSize } from './helpers';
 import { EzoicAdsNative } from './plugin';
-import { SESSION_PREFIX, sessionReady } from './session';
-
-let nextViewId = 0;
+import { nextInstanceId, sessionReady } from './session';
 
 /**
  * Keeps an `inline` ad view's frame in sync with a DOM element: re-measures on
@@ -94,7 +93,7 @@ export abstract class EzoicAdViewBase<L extends EzoicNativeAdListeners> {
   private readonly onEvent = (event: EzoicAdViewEvent) => this.handleEvent(event);
 
   protected constructor(kind: EzoicAdViewKind, adUnitIdentifier: string, placement: EzoicAdPlacement) {
-    this.id = `ezoic-${SESSION_PREFIX}-${kind}-${++nextViewId}`;
+    this.id = nextInstanceId(kind);
     this.adUnitIdentifier = adUnitIdentifier;
     this.placement = placement;
     adViewEvents.subscribe(this.id, this.onEvent);
@@ -112,8 +111,11 @@ export abstract class EzoicAdViewBase<L extends EzoicNativeAdListeners> {
 
   /**
    * Starts loading the ad. The native view is created and overlaid at the
-   * configured placement (hidden / zero-height until a creative fills). Call
-   * once; auto-refresh is driven by the Ezoic configuration.
+   * configured placement (hidden / zero-height until a creative fills).
+   * Auto-refresh is driven by the Ezoic configuration, so one successful load
+   * is enough. After a failure (`onError`, including a no-fill or collapse)
+   * call `load()` again to retry on the same view. Rejects while a load is in
+   * flight or once the view already has an ad.
    */
   load(): Promise<void> {
     this.assertAlive();
@@ -196,6 +198,9 @@ export abstract class EzoicAdViewBase<L extends EzoicNativeAdListeners> {
         this.listeners.onLoad?.();
         break;
       case 'failed':
+        // LoadInProgress is not this view's load outcome (the load in flight
+        // reports its own); native drops it, and so does JS for older natives.
+        if (event.code === EzoicErrorCode.loadInProgress) break;
         this.listeners.onError?.(toError(event));
         break;
       case 'impression':

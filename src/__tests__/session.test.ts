@@ -78,15 +78,15 @@ describe('page session reset', () => {
 
     const { rewardedAdEvents } = await import('../events');
     const handler = vi.fn();
-    rewardedAdEvents.subscribe('4', handler);
-    plugin.emit('rewardedAdEvent', { adUnitIdentifier: '4', type: 'dismissed' });
+    rewardedAdEvents.subscribe('ezoic-x-rewarded-4', handler);
+    plugin.emit('rewardedAdEvent', { id: 'ezoic-x-rewarded-4', adUnitIdentifier: '4', type: 'dismissed' });
     expect(handler).not.toHaveBeenCalled();
 
     finish();
     await flush();
-    plugin.emit('rewardedAdEvent', { adUnitIdentifier: '4', type: 'shown' });
+    plugin.emit('rewardedAdEvent', { id: 'ezoic-x-rewarded-4', adUnitIdentifier: '4', type: 'shown' });
     expect(handler).toHaveBeenCalledTimes(1);
-    expect(handler).toHaveBeenCalledWith({ adUnitIdentifier: '4', type: 'shown' });
+    expect(handler).toHaveBeenCalledWith({ id: 'ezoic-x-rewarded-4', adUnitIdentifier: '4', type: 'shown' });
   });
 
   it('prefixes ad view ids per page so a reloaded page never reuses a live native id', async () => {

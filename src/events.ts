@@ -8,7 +8,8 @@ import { sessionReady } from './session';
  * Events delivered before this page's session reset settles come from the
  * previous page's ads: native keeps emitting until the reset, and Capacitor
  * replays undelivered (retained) events to the first listener of a new page.
- * Full-screen events are keyed by ad unit, so they would reach a new ad.
+ * Ids carry a per-page prefix, so such events would match no handler anyway;
+ * dropping them is a second line of defence.
  */
 let sessionStarted = false;
 void sessionReady.then(() => {
@@ -30,9 +31,9 @@ type Handler<K extends EventName> = (event: EventMap[K]) => void;
  * register a handler keyed by their id and events are routed to the matching
  * handlers, so the native side never has to track JS subscriptions.
  *
- * Several handlers may share a key: full-screen ads are keyed by ad unit, and
- * a second `load` for a unit must neither replace nor (when it is rejected
- * and cleans up) drop the subscription of the instance already alive.
+ * Every ad view and full-screen ad is keyed by its own per-instance id, so
+ * two ads for the same ad unit never receive each other's events. A key may
+ * still hold several handlers; unsubscribing one keeps the others.
  */
 class EventHub<K extends EventName> {
   private handlers = new Map<string, Set<Handler<K>>>();
@@ -85,5 +86,5 @@ class EventHub<K extends EventName> {
 }
 
 export const adViewEvents = new EventHub('adViewEvent', (e) => String(e.id));
-export const rewardedAdEvents = new EventHub('rewardedAdEvent', (e) => String(e.adUnitIdentifier));
-export const interstitialAdEvents = new EventHub('interstitialAdEvent', (e) => String(e.adUnitIdentifier));
+export const rewardedAdEvents = new EventHub('rewardedAdEvent', (e) => String(e.id));
+export const interstitialAdEvents = new EventHub('interstitialAdEvent', (e) => String(e.id));

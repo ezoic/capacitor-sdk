@@ -106,15 +106,15 @@
       "frameworks": {
         "EzoicConsentCoreBinary": {
           "asset": "EzoicConsentCore",
-          "sha256": "TODO-RELEASE"
+          "sha256": "b41fcdd926796c9130130121a8ae6ac2517d8cc63436feff1569a2857fcd534e"
         },
         "EzoicCmpSDKBinary": {
           "asset": "EzoicCmpSDK",
-          "sha256": "TODO-RELEASE"
+          "sha256": "d534eab64da86f8d18460abf4c05fc0822d8585fce043851d0d8b0abf90efbb8"
         },
         "EzoicAdsSDKBinary": {
           "asset": "EzoicAdsSDK",
-          "sha256": "TODO-RELEASE"
+          "sha256": "b7fe5cc4b1462e302cd7427adda3eaf1437a45aa8d1c29a64d403f02b006425c"
         }
       },
       "podDependencies": {

@@ -4,6 +4,62 @@ All notable changes to `@ezoic/capacitor-sdk` are documented here. The plugin
 version tracks the native Ezoic Ads SDKs it wraps (Swift and Kotlin) in
 lockstep.
 
+## 1.33.0
+
+Uses native SDK 1.33.0 on iOS and 1.32.0 on Android (there is no Android
+1.33.0; Android already had InMobi). Collects the native changes since 1.29.0
+and adds `EzoicAds.setContentUrl`.
+
+- **InMobi** bids in Ezoic's Google Ad Manager auctions (GAM SDK Bidding)
+  through Google's InMobi mediation adapter, on both platforms. Nothing to
+  configure or initialize in the app: Ezoic maps the placements in Google Ad
+  Manager, and until those mappings exist the adapter does nothing. There is
+  no opt-out. See [InMobi](README.md#inmobi).
+  - Android: comes with `com.ezoic.sdk:ezoic-ads-sdk`
+    (`com.google.ads.mediation:inmobi:11.5.0.1`), as before.
+  - iOS SPM: the dist package's `EzoicAdsSDK` product includes the adapter
+    (`googleads-mobile-ios-mediation-inmobi` 11.5.0, InMobi SDK 11.5.0) and
+    links it.
+  - iOS CocoaPods: the pod depends on `GoogleMobileAdsMediationInMobi`
+    exactly 11.5.0.0 (`InMobiSDK` 11.5.0) and links the adapter itself; no
+    `-ObjC` needed.
+  - `InMobiSDK.framework` is a **dynamic** framework. Xcode embeds it when the
+    app target links the plugin, as in a standard Capacitor app. A host that
+    links the plugin only from a framework target must also embed
+    `InMobiSDK.framework` in the app target.
+  - Add InMobi's SKAdNetwork ID, `wzmmz9fp6w.skadnetwork`, to
+    `SKAdNetworkItems` in `Info.plist` (it is in
+    docs.ezoic.com/skadnetworkids.xml).
+- **Google Mobile Ads iOS 13.3 or later** (was 13.0): Google's InMobi adapter
+  requires it. `Package.swift` now asks for 13.3.0 up to 14.0.0 and the pod
+  for `Google-Mobile-Ads-SDK ~> 13.3`; an app that pins 13.0 to 13.2 must
+  move up.
+- **New `EzoicAds.setContentUrl(url)`** sets the content URL sent on Google
+  Ad Manager requests: the web page that matches the current screen. It stays
+  until the next call; `null`, an empty string or no argument goes back to
+  your site's URL. It takes an absolute http(s) URL of at most 512
+  characters; anything else is dropped with a warning in the native log. Safe
+  to call before `initialize`. See [Content URL](README.md#content-url).
+- **Publisher-provided ID and content URL** (native 1.30.0): every Google Ad
+  Manager request (banner, anchor, interstitial, rewarded, native, outstream
+  and the instream tag) now carries a publisher-provided ID and a content URL
+  (your site, `https://<domain>/`, by default), as on web. The ID is a hash of
+  the SDK's per-install ID and your domain; the advertising ID is never used.
+  It is not sent under COPPA, after a US opt-out, when ads are
+  non-personalized, while the consent needed to store the per-install ID is
+  missing or not known yet, or (native 1.32.0) when the consent strings can't
+  be read.
+- **Empty banners retry** (native 1.32.0): a banner or anchor whose request
+  ends with no ad asks again up to 3 times while it is on screen, after 1×,
+  2× and 4× the server refresh interval.
+- Native pins: Android `com.ezoic.sdk:ezoic-ads-sdk:1.32.0`; iOS SPM
+  `ezoic-swift-sdk-dist` exactly 1.33.0; CocoaPods vendors the 1.33.0
+  `EzoicAdsSDKBinary`, `EzoicConsentCoreBinary` and `EzoicCmpSDKBinary`
+  XCFrameworks.
+- The example-app check (`scripts/build-example-app.sh`, CI) also checks that
+  Google's InMobi adapter is linked in every ads build and, on iOS, that
+  `InMobiSDK.framework` is embedded.
+
 ## 1.29.0
 
 Uses native SDK 1.29.0 on Android and iOS. No plugin API change.

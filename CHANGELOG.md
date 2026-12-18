@@ -4,11 +4,11 @@ All notable changes to `@ezoic/capacitor-sdk` are documented here. The plugin
 version tracks the native Ezoic Ads SDKs it wraps (Swift and Kotlin) in
 lockstep.
 
-## 1.32.0
+## 1.33.1
 
-Uses native SDK 1.32.0 on Android and iOS. No plugin API change. This is the
+Uses native SDK 1.33.1 on Android and iOS. No plugin API change. This is the
 first release of this package since 1.29.0, so it brings the native changes of
-1.30.0 and 1.31.x as well.
+1.30.0 to 1.33.0 as well.
 
 - **Empty banners retry.** A banner whose request gets no ad asks again
   instead of staying empty: up to 3 more times, after 1×, 2× and 4× the
@@ -21,8 +21,16 @@ first release of this package since 1.29.0, so it brings the native changes of
   the region or the consent data can't be read.
 - Price-floor steps always end with the zero-floor step, so a request is no
   longer dropped before its last try.
-- Native pins: Android `com.ezoic.sdk:ezoic-ads-sdk:1.32.0`; iOS SPM
-  `ezoic-swift-sdk-dist` exactly 1.32.0; CocoaPods vendors the 1.32.0
+- **InMobi on iOS.** InMobi bids through Google Ad Manager SDK Bidding, as on
+  Android. Nothing to configure, and it stays dormant until Ezoic's Google Ad
+  Manager has InMobi mappings for your app.
+  - iOS SPM: the dist package's `EzoicAdsSDK` product includes Google's
+    InMobi adapter 11.5.0.0 (InMobi SDK 11.5.0, a dynamic framework that Xcode
+    embeds in the app) and needs Google Mobile Ads 13.3 or later.
+  - iOS CocoaPods: the pod does not include the InMobi adapter, so CocoaPods
+    builds don't get InMobi through SDK Bidding.
+- Native pins: Android `com.ezoic.sdk:ezoic-ads-sdk:1.33.1`; iOS SPM
+  `ezoic-swift-sdk-dist` exactly 1.33.1; CocoaPods vendors the 1.33.1
   `EzoicAdsSDKBinary`, `EzoicConsentCoreBinary` and `EzoicCmpSDKBinary`
   XCFrameworks.
 

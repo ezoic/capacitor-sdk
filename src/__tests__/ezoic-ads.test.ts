@@ -128,6 +128,20 @@ describe('EzoicAds.setAppContent', () => {
   });
 });
 
+describe('EzoicAds.setContentUrl', () => {
+  it('forwards the URL', async () => {
+    await EzoicAds.setContentUrl('https://example.com/recipes/42');
+    expect(plugin.setContentUrl).toHaveBeenCalledWith({ url: 'https://example.com/recipes/42' });
+  });
+
+  it('resets with no argument or null', async () => {
+    await EzoicAds.setContentUrl();
+    expect(plugin.setContentUrl).toHaveBeenLastCalledWith({ url: null });
+    await EzoicAds.setContentUrl(null);
+    expect(plugin.setContentUrl).toHaveBeenLastCalledWith({ url: null });
+  });
+});
+
 describe('EzoicAds.trackPageview', () => {
   it('passes the screen label and unwraps the result', async () => {
     await expect(EzoicAds.trackPageview('Home')).resolves.toBe(true);

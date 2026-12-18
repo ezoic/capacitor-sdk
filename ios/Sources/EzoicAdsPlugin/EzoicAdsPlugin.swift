@@ -81,6 +81,10 @@ public class EzoicAdsPlugin: CAPPlugin, CAPBridgedPlugin {
     // Links Google's Meta adapter (see EzoicMetaLink.swift).
     _ = _ezoicMetaAdapterClass
     #endif
+    #if EZOIC_INCLUDE_INMOBI
+    // Links Google's InMobi adapter (see EzoicInMobiLink.c).
+    _ = ezoic_capacitor_inmobi_adapter_class()
+    #endif
     adViews = EzoicAdViewManager(
       webViewProvider: { [weak self] in self?.bridge?.webView },
       emit: { [weak self] payload in self?.notifyListeners(Self.adViewEvent, data: payload, retainUntilConsumed: true) }

@@ -65,7 +65,9 @@ jobs:
   # Every default ads build must also link Google's Meta adapter (iOS: `nm`
   # finds `_OBJC_CLASS_$_GADMediationAdapterFacebook`); `ads-without-meta`
   # (Android: the documented Gradle exclude; ios-pods: `"includeMeta": false`
-  # in the app's package.json) must not.
+  # in the app's package.json) must not. Every ads build must also link
+  # Google's InMobi adapter (no opt-out) and, on iOS, embed the dynamic
+  # InMobiSDK.framework.
   example-app:
     strategy:
       fail-fast: false

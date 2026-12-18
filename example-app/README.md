@@ -26,7 +26,10 @@ ads build must also link Google's Meta adapter once (iOS:
 (Android and `ios-pods`) leaves Meta out the way the README documents (the
 Gradle exclude, or `"ezoic": { "includeMeta": false }` in the app's
 `package.json`) and must contain no adapter; on Android it also builds a
-minified release. CI runs every case on every platform it supports. The page
+minified release. Every ads build must also link Google's InMobi adapter once
+(iOS: `_OBJC_CLASS_$_GADMediationAdapterInMobi` in `nm`, and the dynamic
+`InMobiSDK.framework` embedded in the app); there is no case without it. CI
+runs every case on every platform it supports. The page
 logs `isBuiltInCmpIncluded` (`[EzoicExample] isBuiltInCmpIncluded=…` in the
 native console).
 

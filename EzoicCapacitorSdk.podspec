@@ -89,23 +89,29 @@ Pod::Spec.new do |s|
 
   # From package.json `ezoic.iosSdk.podDependencies`, the pods the binaries
   # were built against (PrebidMobile's Swift ABI is exact). The native-ad
-  # template also imports GoogleMobileAds directly.
+  # template also imports GoogleMobileAds directly. It also lists Google's
+  # InMobi adapter (GoogleMobileAdsMediationInMobi, which brings InMobiSDK),
+  # always included: Google Mobile Ads creates the adapter by class name and
+  # the `-cocoapods` ads binary doesn't reference it, so
+  # ios/Sources/EzoicInMobiLink/EzoicInMobiLink.c does, called from the
+  # plugin under EZOIC_INCLUDE_INMOBI. (With Swift Package Manager the dist
+  # package's `EzoicAdsSDK` product links the adapter itself.)
   ios_sdk['podDependencies'].each do |name, requirement|
     s.dependency name, requirement
   end
+  conditions = ['EZOIC_INCLUDE_INMOBI']
 
   # From `ezoic.iosSdk.metaPodDependencies`: Google's Meta adapter
-  # (GoogleMobileAdsMediationFacebook, which brings FBAudienceNetwork). Google
-  # Mobile Ads creates the adapter by class name and the `-cocoapods` ads
-  # binary doesn't reference it, so ios/Sources/EzoicAdsPlugin/EzoicMetaLink.swift
-  # does, compiled only under EZOIC_INCLUDE_META. (With Swift Package Manager
-  # the dist package's `EzoicAdsSDK` product links the adapter itself.)
+  # (GoogleMobileAdsMediationFacebook, which brings FBAudienceNetwork). Linked
+  # the same way, by ios/Sources/EzoicAdsPlugin/EzoicMetaLink.swift, compiled
+  # only under EZOIC_INCLUDE_META.
   if include_meta
     ios_sdk['metaPodDependencies'].each do |name, requirement|
       s.dependency name, requirement
     end
-    s.pod_target_xcconfig = {
-      'SWIFT_ACTIVE_COMPILATION_CONDITIONS' => '$(inherited) EZOIC_INCLUDE_META'
-    }
+    conditions << 'EZOIC_INCLUDE_META'
   end
+  s.pod_target_xcconfig = {
+    'SWIFT_ACTIVE_COMPILATION_CONDITIONS' => "$(inherited) #{conditions.join(' ')}"
+  }
 end

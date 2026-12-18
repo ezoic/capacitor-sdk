@@ -1,6 +1,6 @@
 {
   "name": "@ezoic/capacitor-sdk",
-  "version": "1.29.0",
+  "version": "1.33.0",
   "description": "Ezoic Ads SDK for Capacitor (Prebid + Google Ad Manager banner, native, interstitial, rewarded, outstream and instream video ads).",
   "main": "dist/plugin.cjs.js",
   "module": "dist/esm/index.js",
@@ -102,25 +102,26 @@
   },
   "ezoic": {
     "iosSdk": {
-      "version": "1.29.0",
+      "version": "1.33.0",
       "frameworks": {
         "EzoicConsentCoreBinary": {
           "asset": "EzoicConsentCore",
-          "sha256": "e38a9e207d71b5c9b82ba52302d59b35f4ee939b24f03b3dcb37ea93204308c5"
+          "sha256": "5172899094186bcf529b8b1ea85133e30827871ad247519ecf8f02e369be84e9"
         },
         "EzoicCmpSDKBinary": {
           "asset": "EzoicCmpSDK",
-          "sha256": "afa62e0764f0e43be7942ba896aed878327a596f8793fa5ef94cc4158cf0f438"
+          "sha256": "f42ceeab8b0cbae33e567f49e43ba27b4af408224fd4c3573f27128e697cd07e"
         },
         "EzoicAdsSDKBinary": {
           "asset": "EzoicAdsSDK",
-          "sha256": "3710e40259e340031e161d22d4139d8388e517a0318cef5bc955c1697d83b494"
+          "sha256": "752f1121d76f6f74e0b6ef10e8deeb6e45db1cdcfde148b9363b92e7a16a7d62"
         }
       },
       "podDependencies": {
         "PrebidMobile": "3.4.1",
-        "Google-Mobile-Ads-SDK": "~> 13.0",
-        "AmazonPublisherServicesSDK": "5.6.6"
+        "Google-Mobile-Ads-SDK": "~> 13.3",
+        "AmazonPublisherServicesSDK": "5.6.6",
+        "GoogleMobileAdsMediationInMobi": "11.5.0.0"
       },
       "metaPodDependencies": {
         "GoogleMobileAdsMediationFacebook": "6.21.1.0"

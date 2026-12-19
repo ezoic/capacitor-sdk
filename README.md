@@ -102,7 +102,7 @@ Meta's impressions report as Google Ad Manager impressions.
 
 | Platform | Included by | Size |
 | --- | --- | --- |
-| Android | `com.ezoic.sdk:ezoic-ads-sdk` 1.29.0 depends on `com.google.ads.mediation:facebook:6.21.0.3` (Meta Audience Network SDK 6.21.0) | about 2.4 MB more in a minified release APK |
+| Android | `com.ezoic.sdk:ezoic-ads-sdk` 1.33.1 depends on `com.google.ads.mediation:facebook:6.21.0.3` (Meta Audience Network SDK 6.21.0) | about 2.4 MB more in a minified release APK |
 | iOS, SPM | the dist package's `EzoicAdsSDK` product: `googleads-mobile-ios-mediation-meta` 6.21.100 (adapter 6.21.1.0) and `FBAudienceNetwork` 6.21.1 | linked statically into the app binary; nothing extra is embedded |
 | iOS, CocoaPods | the plugin's pod depends on `GoogleMobileAdsMediationFacebook` exactly 6.21.1.0 (`FBAudienceNetwork` 6.21.1, `Google-Mobile-Ads-SDK ~> 13.0`) | as with SPM |
 

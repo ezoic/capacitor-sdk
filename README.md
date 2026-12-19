@@ -23,7 +23,7 @@ Uses native SDK 1.33.1 on both platforms.
 
 - Capacitor 7 or 8.
 - iOS 15.0+ and Xcode 26.2+ (required by the native `EzoicAdsSDK` 1.18), Android `minSdk` 24+ and Kotlin 2.2+.
-- Google Mobile Ads iOS 13.3 or later (from 1.33.1; Google's InMobi adapter requires it).
+- Google Mobile Ads iOS 13.3 or later (Google's InMobi adapter requires it; from 1.33.1 with SPM, 1.33.2 with CocoaPods).
 
 ## Installation
 
@@ -51,8 +51,9 @@ CocoaPods works too, and gets the same native SDK version as SPM. The native
 SDK is no longer published to CocoaPods trunk, so the plugin's pod vendors the
 native `EzoicAdsSDKBinary`, `EzoicConsentCoreBinary` and `EzoicCmpSDKBinary`
 XCFrameworks, which ship in the npm package. It also declares the pods they need: `PrebidMobile`,
-`Google-Mobile-Ads-SDK` and `AmazonPublisherServicesSDK`, plus Google's Meta
-adapter, `GoogleMobileAdsMediationFacebook` (see
+`Google-Mobile-Ads-SDK` and `AmazonPublisherServicesSDK`, plus Google's InMobi
+adapter, `GoogleMobileAdsMediationInMobi` (see [InMobi](#inmobi)), and Google's
+Meta adapter, `GoogleMobileAdsMediationFacebook` (see
 [Meta Audience Network](#meta-audience-network)). With CocoaPods the
 native module is `EzoicAdsSDKBinary` (SPM: `EzoicAdsSDK`). The pod declares
 `static_framework = true`, so the native SDK links statically without changes
@@ -73,7 +74,7 @@ to `SKAdNetworkItems` in the same `Info.plist`. Apple reads these only from the
 app's `Info.plist`, and buyers whose ID is missing (Amazon, InMobi, Meta,
 Magnite, PubMatic and other non-Google buyers) can't use SKAdNetwork
 attribution. From 1.29.0 check that Meta's `v9wttpbfk9.skadnetwork` and
-`n38lu8286q.skadnetwork` are there, and from 1.33.1 InMobi's
+`n38lu8286q.skadnetwork` are there, and InMobi's
 `wzmmz9fp6w.skadnetwork`. See
 [SKAdNetwork](https://docs.ezoic.com/docs/mobileapps/capacitor/#skadnetwork)
 for a command that adds them.
@@ -106,7 +107,7 @@ Meta's impressions report as Google Ad Manager impressions.
 
 | Platform | Included by | Size |
 | --- | --- | --- |
-| Android | `com.ezoic.sdk:ezoic-ads-sdk` 1.29.0 depends on `com.google.ads.mediation:facebook:6.21.0.3` (Meta Audience Network SDK 6.21.0) | about 2.4 MB more in a minified release APK |
+| Android | `com.ezoic.sdk:ezoic-ads-sdk` 1.33.1 depends on `com.google.ads.mediation:facebook:6.21.0.3` (Meta Audience Network SDK 6.21.0) | about 2.4 MB more in a minified release APK |
 | iOS, SPM | the dist package's `EzoicAdsSDK` product: `googleads-mobile-ios-mediation-meta` 6.21.100 (adapter 6.21.1.0) and `FBAudienceNetwork` 6.21.1 | linked statically into the app binary; nothing extra is embedded |
 | iOS, CocoaPods | the plugin's pod depends on `GoogleMobileAdsMediationFacebook` exactly 6.21.1.0 (`FBAudienceNetwork` 6.21.1, `Google-Mobile-Ads-SDK ~> 13.0`) | as with SPM |
 
@@ -162,8 +163,9 @@ Without Meta the SDK works as before and stops reporting Meta as available.
 
 ### InMobi
 
-From 1.33.1 InMobi bids in Ezoic's Google Ad Manager auctions (GAM SDK
-Bidding) through Google's InMobi mediation adapter, on both platforms. As with
+InMobi bids in Ezoic's Google Ad Manager auctions (GAM SDK Bidding) through
+Google's InMobi mediation adapter, on both platforms (iOS with SPM from 1.33.1,
+iOS with CocoaPods from 1.33.2). As with
 Meta, it needs no InMobi account, placement IDs or code in the app: Ezoic maps
 the placements in Google Ad Manager, and until those mappings exist the
 adapter does nothing. InMobi's impressions report as Google Ad Manager

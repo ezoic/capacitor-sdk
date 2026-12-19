@@ -64,7 +64,7 @@ dependencies {
     // Native Ezoic Ads SDK (resolved from Maven Central). Brings in Google Mobile
     // Ads + Prebid transitively. Requires mavenCentral() + google() in the
     // consuming app's repositories (the Capacitor template provides both).
-    implementation "com.ezoic.sdk:ezoic-ads-sdk:1.32.0"
+    implementation "com.ezoic.sdk:ezoic-ads-sdk:1.33.1"
 
     // The native-ad template references GMA's NativeAdView/MediaView/NativeAd
     // types at compile time. The Ezoic SDK POM scopes Google Mobile Ads at

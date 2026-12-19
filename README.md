@@ -17,6 +17,8 @@ package, not both: this one already includes the CMP. If an app does install bot
 at the same version: the iOS pod pins the CMP package exactly, so a mismatch
 fails `pod install`.
 
+Uses native SDK 1.33.1 on both platforms.
+
 ## Requirements
 
 - Capacitor 7 or 8.

@@ -7,10 +7,10 @@ and `@ezoic/capacitor-sdk`, in lockstep.
 ## 1.33.1
 
 Released in lockstep with `@ezoic/capacitor-sdk` 1.33.1. Uses native SDK
-1.33.1 on iOS and 1.32.0 on Android (there is no Android 1.33.x). No plugin
+1.33.1 on both platforms. No plugin
 API change, and no InMobi: that is part of the ads SDK only.
 
-- Native pins: Android `com.ezoic.sdk:ezoic-cmp-sdk:1.32.0`; iOS SPM
+- Native pins: Android `com.ezoic.sdk:ezoic-cmp-sdk:1.33.1`; iOS SPM
   `ezoic-swift-sdk-dist` exactly 1.33.1; CocoaPods vendors the 1.33.1
   `EzoicConsentCoreBinary` and `EzoicCmpSDKBinary` XCFrameworks.
 

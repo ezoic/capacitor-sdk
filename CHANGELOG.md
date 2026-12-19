@@ -6,9 +6,14 @@ lockstep.
 
 ## 1.33.1
 
-Uses native SDK 1.33.1 on iOS and 1.32.0 on Android (there is no Android
-1.33.x; Android already had InMobi). Collects the native changes since 1.29.0
+Uses native SDK 1.33.1 on both platforms. Collects the native changes since 1.29.0
 and adds `EzoicAds.setContentUrl`.
+
+This is the first release of this package since 1.29.0, so it brings the
+native changes of 1.30.0 to 1.33.0 as well.
+
+- Price-floor steps always end with the zero-floor step, so a request is no
+  longer dropped before its last try.
 
 - **InMobi** bids in Ezoic's Google Ad Manager auctions (GAM SDK Bidding)
   through Google's InMobi mediation adapter, on both platforms. Nothing to
@@ -52,7 +57,7 @@ and adds `EzoicAds.setContentUrl`.
 - **Empty banners retry** (native 1.32.0): a banner or anchor whose request
   ends with no ad asks again up to 3 times while it is on screen, after 1×,
   2× and 4× the server refresh interval.
-- Native pins: Android `com.ezoic.sdk:ezoic-ads-sdk:1.32.0`; iOS SPM
+- Native pins: Android `com.ezoic.sdk:ezoic-ads-sdk:1.33.1`; iOS SPM
   `ezoic-swift-sdk-dist` exactly 1.33.1; CocoaPods vendors the 1.33.1
   `EzoicAdsSDKBinary`, `EzoicConsentCoreBinary` and `EzoicCmpSDKBinary`
   XCFrameworks.

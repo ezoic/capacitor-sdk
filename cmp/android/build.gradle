@@ -63,7 +63,7 @@ dependencies {
     // The built-in CMP alone (Maven Central). `com.ezoic.sdk:ezoic-ads-sdk`
     // depends on this same artifact, so an app with both plugins resolves one
     // copy.
-    implementation "com.ezoic.sdk:ezoic-cmp-sdk:1.32.0"
+    implementation "com.ezoic.sdk:ezoic-cmp-sdk:1.33.1"
 
     testImplementation "junit:junit:$junitVersion"
 }

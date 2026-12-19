@@ -24,6 +24,7 @@ export function createMockPlugin() {
     resetConsent: undefined,
     isBuiltInCmpIncluded: { included: true },
     setAppContent: undefined,
+    setContentUrl: undefined,
     createAdView: undefined,
     loadAdView: undefined,
     showAdView: undefined,
@@ -60,6 +61,7 @@ export function createMockPlugin() {
       resetConsent: ReturnType<typeof vi.fn>;
       isBuiltInCmpIncluded: ReturnType<typeof vi.fn>;
       setAppContent: ReturnType<typeof vi.fn>;
+      setContentUrl: ReturnType<typeof vi.fn>;
       createAdView: ReturnType<typeof vi.fn>;
       loadAdView: ReturnType<typeof vi.fn>;
       showAdView: ReturnType<typeof vi.fn>;

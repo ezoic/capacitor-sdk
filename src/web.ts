@@ -86,6 +86,10 @@ export class EzoicAdsWeb extends WebPlugin implements EzoicAdsPlugin {
     this.warnOnce();
   }
 
+  async setContentUrl(_options: { url: string | null }): Promise<void> {
+    this.warnOnce();
+  }
+
   async createAdView(_options: {
     id: string;
     kind: EzoicAdViewKind;

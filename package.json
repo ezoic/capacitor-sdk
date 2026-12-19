@@ -1,6 +1,6 @@
 {
   "name": "@ezoic/capacitor-sdk",
-  "version": "1.33.1",
+  "version": "1.33.2",
   "description": "Ezoic Ads SDK for Capacitor (Prebid + Google Ad Manager banner, native, interstitial, rewarded, outstream and instream video ads).",
   "main": "dist/plugin.cjs.js",
   "module": "dist/esm/index.js",
@@ -119,8 +119,9 @@
       },
       "podDependencies": {
         "PrebidMobile": "3.4.1",
-        "Google-Mobile-Ads-SDK": "~> 13.0",
-        "AmazonPublisherServicesSDK": "5.6.6"
+        "Google-Mobile-Ads-SDK": "~> 13.3",
+        "AmazonPublisherServicesSDK": "5.6.6",
+        "GoogleMobileAdsMediationInMobi": "11.5.0.0"
       },
       "metaPodDependencies": {
         "GoogleMobileAdsMediationFacebook": "6.21.1.0"

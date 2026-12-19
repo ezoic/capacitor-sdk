@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds example-app with the packed plugin(s), the way publishers install them
 # from npm, and checks that the native CMP and Google's Meta Audience Network
-# adapter are linked exactly once (or not at all when the app removed them).
+# adapter are linked exactly once (or not at all when the app removed them),
+# and that Google's InMobi adapter is linked once in every ads build.
 #
 #   scripts/build-example-app.sh <ads|ads-without-cmp|ads-without-meta|cmp|both> <android|ios-spm|ios-pods> [workdir]
 #
@@ -151,7 +152,9 @@ fi
 # adapter (Android `FacebookMediationAdapter`, iOS
 # `GADMediationAdapterFacebook`), which Google Mobile Ads also creates by
 # class name only: a default ads build must link it, `ads-without-meta` must
-# not.
+# not. Google's InMobi adapter (Android `InMobiMediationAdapter`, iOS
+# `GADMediationAdapterInMobi`) has no opt-out: every ads build must link it,
+# and on iOS embed InMobi's SDK, a dynamic framework.
 if [ "$PLATFORM" = android ]; then
   log "Building (assembleDebug)"
   (cd android && ./gradlew --no-daemon assembleDebug)
@@ -166,6 +169,7 @@ if [ "$PLATFORM" = android ]; then
   ads=$(count_class com/ezoic/ads/sdk/core/EzoicAds)
   cmp_linked=$(count_class com/ezoic/ads/sdk/privacy/cmp/EzoicCmp)
   meta_linked=$(count_class com/google/ads/mediation/facebook/FacebookMediationAdapter)
+  inmobi_linked=$(count_class com/google/ads/mediation/inmobi/InMobiMediationAdapter)
 else
   derived="$WORK/DerivedData"
   if [ "$PLATFORM" = ios-pods ]; then
@@ -191,6 +195,12 @@ else
     grep -c ' _OBJC_CLASS_\$_EZBuiltInCmpProvider$' || true)
   meta_linked=$(for binary in "${binaries[@]}"; do nm -U "$binary"; done |
     grep -c ' _OBJC_CLASS_\$_GADMediationAdapterFacebook$' || true)
+  inmobi_linked=$(for binary in "${binaries[@]}"; do nm -U "$binary"; done |
+    grep -c ' _OBJC_CLASS_\$_GADMediationAdapterInMobi$' || true)
+  if [ "$CASE" != cmp ] && [ ! -f "$app_bundle/Frameworks/InMobiSDK.framework/InMobiSDK" ]; then
+    echo "error: InMobiSDK.framework (dynamic) is not embedded in the app bundle" >&2
+    exit 1
+  fi
   # The Ezoic frameworks are static and linked into the app binary. (Xcode
   # embeds an inert stub for an SPM static binary target; nothing loads it.)
   if otool -L "${binaries[@]}" | grep -q 'Ezoic.*SDKBinary'; then
@@ -219,9 +229,11 @@ expected_cmp=1
 [ "$CASE" = ads-without-cmp ] && expected_cmp=0
 expected_meta=1
 [ "$CASE" = cmp ] || [ "$CASE" = ads-without-meta ] && expected_meta=0
+expected_inmobi=$expected_ads
 echo "ConsentOutcome definitions: $copies (expected 1); EzoicAds definitions: $ads (expected $expected_ads);" \
   "built-in CMP definitions: $cmp_linked (expected $expected_cmp);" \
-  "Meta adapter definitions: $meta_linked (expected $expected_meta)"
+  "Meta adapter definitions: $meta_linked (expected $expected_meta);" \
+  "InMobi adapter definitions: $inmobi_linked (expected $expected_inmobi)"
 if [ "$copies" != 1 ] || [ "$ads" != "$expected_ads" ]; then
   echo "error: unexpected number of native SDK copies" >&2
   exit 1
@@ -240,6 +252,10 @@ if [ "$meta_linked" != "$expected_meta" ]; then
   else
     echo "error: Google's Meta adapter is not linked (Meta could never bid)" >&2
   fi
+  exit 1
+fi
+if [ "$inmobi_linked" != "$expected_inmobi" ]; then
+  echo "error: Google's InMobi adapter definitions: $inmobi_linked, expected $expected_inmobi" >&2
   exit 1
 fi
 if [ "$CASE" = ads-without-cmp ] || { [ "$CASE" = ads-without-meta ] && [ "$PLATFORM" = android ]; }; then

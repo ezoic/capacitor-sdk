@@ -370,6 +370,7 @@ export interface EzoicAdsPlugin {
   resetConsent(): Promise<void>;
   isBuiltInCmpIncluded(): Promise<{ included: boolean }>;
   setAppContent(options: { language: string | null; genre: string | null }): Promise<void>;
+  setContentUrl(options: { url: string | null }): Promise<void>;
 
   createAdView(options: {
     id: string;

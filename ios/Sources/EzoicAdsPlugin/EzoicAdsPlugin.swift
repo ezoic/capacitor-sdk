@@ -48,6 +48,7 @@ public class EzoicAdsPlugin: CAPPlugin, CAPBridgedPlugin {
     CAPPluginMethod(name: "resetConsent", returnType: CAPPluginReturnPromise),
     CAPPluginMethod(name: "isBuiltInCmpIncluded", returnType: CAPPluginReturnPromise),
     CAPPluginMethod(name: "setAppContent", returnType: CAPPluginReturnPromise),
+    CAPPluginMethod(name: "setContentUrl", returnType: CAPPluginReturnPromise),
     CAPPluginMethod(name: "createAdView", returnType: CAPPluginReturnPromise),
     CAPPluginMethod(name: "loadAdView", returnType: CAPPluginReturnPromise),
     CAPPluginMethod(name: "showAdView", returnType: CAPPluginReturnPromise),
@@ -80,6 +81,10 @@ public class EzoicAdsPlugin: CAPPlugin, CAPBridgedPlugin {
     #if EZOIC_INCLUDE_META
     // Links Google's Meta adapter (see EzoicMetaLink.swift).
     _ = _ezoicMetaAdapterClass
+    #endif
+    #if EZOIC_INCLUDE_INMOBI
+    // Links Google's InMobi adapter (see EzoicInMobiLink.c).
+    _ = ezoic_capacitor_inmobi_adapter_class()
     #endif
     adViews = EzoicAdViewManager(
       webViewProvider: { [weak self] in self?.bridge?.webView },
@@ -219,6 +224,14 @@ public class EzoicAdsPlugin: CAPPlugin, CAPBridgedPlugin {
     let genre = call.getString("genre").flatMap { $0.isEmpty ? nil : $0 }
     onMain {
       EzoicAds.shared.setAppContent(language: language, genre: genre)
+      call.resolve()
+    }
+  }
+
+  @objc func setContentUrl(_ call: CAPPluginCall) {
+    let url = call.getString("url")
+    onMain {
+      EzoicAds.shared.setContentUrl(url)
       call.resolve()
     }
   }

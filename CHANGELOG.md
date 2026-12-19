@@ -4,6 +4,43 @@ All notable changes to `@ezoic/capacitor-sdk` are documented here. The plugin
 version tracks the native Ezoic Ads SDKs it wraps (Swift and Kotlin) in
 lockstep.
 
+## 1.33.2
+
+Uses native SDK 1.33.1 on Android and iOS, as 1.33.1 did. Brings InMobi to iOS
+CocoaPods builds and adds `EzoicAds.setContentUrl`.
+
+- **InMobi on iOS CocoaPods.** 1.33.1 said CocoaPods builds don't get InMobi;
+  from 1.33.2 they do. The pod depends on Google's InMobi adapter,
+  `GoogleMobileAdsMediationInMobi` exactly 11.5.0.0 (`InMobiSDK` 11.5.0), and
+  links it itself, so no `-ObjC` linker flag is needed. Nothing to configure:
+  InMobi bids through Google Ad Manager SDK Bidding and stays dormant until
+  Ezoic's Google Ad Manager has InMobi mappings for your app. There is no
+  opt-out. Swift Package Manager and Android builds already had it. See
+  [InMobi](README.md#inmobi).
+- **Google Mobile Ads iOS 13.3 or later** (was 13.0), which Google's InMobi
+  adapter requires: the pod now asks for `Google-Mobile-Ads-SDK ~> 13.3` and
+  `Package.swift` for 13.3.0 up to 14.0.0. An app that pins 13.0 to 13.2 must
+  move up.
+- `InMobiSDK.framework` is a **dynamic** framework. Xcode (SPM) or CocoaPods
+  embeds it when the app target links the plugin, as in a standard Capacitor
+  app. A host that links the plugin only from a framework target must also
+  embed `InMobiSDK.framework` in the app target.
+- Add InMobi's SKAdNetwork ID, `wzmmz9fp6w.skadnetwork`, to
+  `SKAdNetworkItems` in `Info.plist` (it is in
+  docs.ezoic.com/skadnetworkids.xml).
+- **New `EzoicAds.setContentUrl(url)`** sets the content URL sent on Google
+  Ad Manager requests: the web page that matches the current screen. It stays
+  until the next call; `null`, an empty string or no argument goes back to
+  your site's URL. It takes an absolute http(s) URL of at most 512
+  characters; anything else is dropped with a warning in the native log. Safe
+  to call before `initialize`. See [Content URL](README.md#content-url).
+- Native pins unchanged: Android `com.ezoic.sdk:ezoic-ads-sdk:1.33.1`; iOS SPM
+  `ezoic-swift-sdk-dist` exactly 1.33.1; CocoaPods vendors the 1.33.1
+  XCFrameworks.
+- The example-app check (`scripts/build-example-app.sh`, CI) also checks that
+  Google's InMobi adapter is linked in every ads build and, on iOS, that
+  `InMobiSDK.framework` is embedded.
+
 ## 1.33.1
 
 Uses native SDK 1.33.1 on Android and iOS. No plugin API change. This is the

@@ -17,10 +17,13 @@ package, not both: this one already includes the CMP. If an app does install bot
 at the same version: the iOS pod pins the CMP package exactly, so a mismatch
 fails `pod install`.
 
+Uses native SDK 1.33.1 on both platforms.
+
 ## Requirements
 
 - Capacitor 7 or 8.
 - iOS 15.0+ and Xcode 26.2+ (required by the native `EzoicAdsSDK` 1.18), Android `minSdk` 24+ and Kotlin 2.2+.
+- Google Mobile Ads iOS 13.3 or later (Google's InMobi adapter requires it; from 1.33.1 with SPM, 1.33.2 with CocoaPods).
 
 ## Installation
 
@@ -48,8 +51,9 @@ CocoaPods works too, and gets the same native SDK version as SPM. The native
 SDK is no longer published to CocoaPods trunk, so the plugin's pod vendors the
 native `EzoicAdsSDKBinary`, `EzoicConsentCoreBinary` and `EzoicCmpSDKBinary`
 XCFrameworks, which ship in the npm package. It also declares the pods they need: `PrebidMobile`,
-`Google-Mobile-Ads-SDK` and `AmazonPublisherServicesSDK`, plus Google's Meta
-adapter, `GoogleMobileAdsMediationFacebook` (see
+`Google-Mobile-Ads-SDK` and `AmazonPublisherServicesSDK`, plus Google's InMobi
+adapter, `GoogleMobileAdsMediationInMobi` (see [InMobi](#inmobi)), and Google's
+Meta adapter, `GoogleMobileAdsMediationFacebook` (see
 [Meta Audience Network](#meta-audience-network)). With CocoaPods the
 native module is `EzoicAdsSDKBinary` (SPM: `EzoicAdsSDK`). The pod declares
 `static_framework = true`, so the native SDK links statically without changes
@@ -70,7 +74,8 @@ to `SKAdNetworkItems` in the same `Info.plist`. Apple reads these only from the
 app's `Info.plist`, and buyers whose ID is missing (Amazon, InMobi, Meta,
 Magnite, PubMatic and other non-Google buyers) can't use SKAdNetwork
 attribution. From 1.29.0 check that Meta's `v9wttpbfk9.skadnetwork` and
-`n38lu8286q.skadnetwork` are there. See
+`n38lu8286q.skadnetwork` are there, and InMobi's
+`wzmmz9fp6w.skadnetwork`. See
 [SKAdNetwork](https://docs.ezoic.com/docs/mobileapps/capacitor/#skadnetwork)
 for a command that adds them.
 
@@ -155,6 +160,35 @@ Meta's impressions report as Google Ad Manager impressions.
   `"includeMeta": false`.
 
 Without Meta the SDK works as before and stops reporting Meta as available.
+
+### InMobi
+
+InMobi bids in Ezoic's Google Ad Manager auctions (GAM SDK Bidding) through
+Google's InMobi mediation adapter, on both platforms (iOS with SPM from 1.33.1,
+iOS with CocoaPods from 1.33.2). As with
+Meta, it needs no InMobi account, placement IDs or code in the app: Ezoic maps
+the placements in Google Ad Manager, and until those mappings exist the
+adapter does nothing. InMobi's impressions report as Google Ad Manager
+impressions. It is always included; there is no opt-out.
+
+| Platform | Included by |
+| --- | --- |
+| Android | `com.ezoic.sdk:ezoic-ads-sdk` depends on `com.google.ads.mediation:inmobi:11.5.0.1` |
+| iOS, SPM | the dist package's `EzoicAdsSDK` product: `googleads-mobile-ios-mediation-inmobi` 11.5.0 (adapter 11.5.0.0, InMobi SDK 11.5.0) |
+| iOS, CocoaPods | the plugin's pod depends on `GoogleMobileAdsMediationInMobi` exactly 11.5.0.0 (`InMobiSDK` 11.5.0, `Google-Mobile-Ads-SDK ~> 13.3`) |
+
+- **Google Mobile Ads 13.3 or later (iOS):** the adapter requires it. If your
+  app pins Google Mobile Ads itself, allow 13.3 or later 13.x.
+- **Dynamic framework (iOS):** `InMobiSDK.framework` is dynamic, unlike the
+  other ad SDKs here. In a standard Capacitor app Xcode (SPM) or CocoaPods
+  embeds it in the app for you. If your host app links the plugin only from a
+  framework target (not the app target), also embed `InMobiSDK.framework` in
+  the app target, or the app fails to launch.
+- **SKAdNetwork (iOS):** InMobi's ID `wzmmz9fp6w.skadnetwork` must be in
+  `SKAdNetworkItems` in `ios/App/App/Info.plist`. It is in
+  [docs.ezoic.com/skadnetworkids.xml](https://docs.ezoic.com/skadnetworkids.xml).
+- The plugin links the adapter itself on both iOS paths; no `-ObjC` linker
+  flag is needed.
 
 ## Usage
 
@@ -447,6 +481,23 @@ warning in the native log. `genre` is free text. A missing or `null` field is
 not sent, and calling with neither field clears the content. It replaces any
 earlier value and can be called before `initialize`.
 
+### Content URL
+
+Google Ad Manager requests carry a content URL: by default your site's URL
+(`https://<domain>/`). When a screen shows content that also has a web page,
+pass that page so Google can match ads to it:
+
+```ts
+await EzoicAds.setContentUrl('https://example.com/recipes/lemon-cake');
+await EzoicAds.setContentUrl(null); // back to your site's URL
+```
+
+It stays until the next call, so call it again on each screen that has its
+own page. `null`, an empty string or no argument goes back to the default. The
+URL must be an absolute http(s) URL of at most 512 characters; anything else is
+dropped with a warning in the native log and the default is sent. It can be
+called before `initialize`.
+
 ## Privacy & consent
 
 ### Built-in CMP (GDPR / TCF 2.4 and US states)
@@ -721,6 +772,7 @@ an unlabelled pageview.
 - `EzoicAds.resetConsent()` → `Promise<void>`
 - `EzoicAds.isBuiltInCmpIncluded()` → `Promise<boolean>` (see [Using your own CMP](#using-your-own-cmp))
 - `EzoicAds.setAppContent({ language?, genre? }?)` → `Promise<void>`
+- `EzoicAds.setContentUrl(url?)` → `Promise<void>` (`url`: `string | null`)
 - `EzoicErrorCode.consentRequired` = `5001`; `getEzoicErrorCode(error)` → `number | undefined`
 - `EzoicBannerAd.create({ adUnitIdentifier, size?, collapseOnNoFill?, placement? })`,
   `EzoicOutstreamAd.create({ adUnitIdentifier, collapseOnNoFill?, placement? })`,

@@ -191,6 +191,15 @@ class EzoicAdsPlugin : Plugin() {
   }
 
   @PluginMethod
+  fun setContentUrl(call: PluginCall) {
+    val url = call.optString("url")
+    runOnMain {
+      EzoicAds.instance.setContentUrl(url)
+      call.resolve()
+    }
+  }
+
+  @PluginMethod
   fun setSubjectToCOPPA(call: PluginCall) {
     val value = call.getBoolean("value")
     if (value == null) {

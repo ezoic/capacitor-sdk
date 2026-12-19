@@ -4,6 +4,15 @@ All notable changes to `@ezoic/capacitor-cmp-sdk` are documented here. The
 plugin version tracks the native Ezoic CMP SDKs it wraps (Swift and Kotlin),
 and `@ezoic/capacitor-sdk`, in lockstep.
 
+## 1.33.3
+
+Released in lockstep with `@ezoic/capacitor-sdk` 1.33.3. No plugin API change.
+The Prebid and Google Mobile Ads startup limits apply only to the ads plugin.
+
+- Android uses `com.ezoic.sdk:ezoic-cmp-sdk:1.33.3`. Swift Package Manager pins
+  `ezoic-swift-sdk-dist` to 1.33.3. CocoaPods bundles the 1.33.3
+  `EzoicConsentCoreBinary` and `EzoicCmpSDKBinary` XCFrameworks.
+
 ## 1.33.2
 
 Released in lockstep with `@ezoic/capacitor-sdk` 1.33.2. Uses native SDK

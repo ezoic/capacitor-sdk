@@ -4,6 +4,24 @@ All notable changes to `@ezoic/capacitor-sdk` are documented here. The plugin
 version tracks the native Ezoic Ads SDKs it wraps (Swift and Kotlin) in
 lockstep.
 
+## 1.33.3
+
+Uses native SDK 1.33.3 on Android and iOS. No plugin API change.
+
+- The SDK retries the startup request after 1, 2 and 4 seconds on network
+  failures or server errors (5xx). It never retries a block or refusal.
+  No retry starts more than 35 seconds after the first request. A server
+  that never responds can still delay startup by about 55 seconds.
+- Startup waits up to 5 seconds for Prebid and uses it when ready. On iOS,
+  Google ads can load even if Prebid fails to start.
+- If Google Mobile Ads hasn't started after 35 seconds, `EzoicAds.initialize`
+  rejects with a timeout error. The app can call it again.
+- This update also includes the native 1.33.2 banner refresh change. Time off
+  screen counts toward the ad's age. Refresh still requires one continuous
+  second of visibility and a visible banner in the foreground.
+- Android uses `com.ezoic.sdk:ezoic-ads-sdk:1.33.3`. Swift Package Manager pins
+  `ezoic-swift-sdk-dist` to 1.33.3. CocoaPods bundles the 1.33.3 XCFrameworks.
+
 ## 1.33.2
 
 Uses native SDK 1.33.1 on Android and iOS, as 1.33.1 did. Brings InMobi to iOS

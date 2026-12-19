@@ -17,7 +17,17 @@ package, not both: this one already includes the CMP. If an app does install bot
 at the same version: the iOS pod pins the CMP package exactly, so a mismatch
 fails `pod install`.
 
-Uses native SDK 1.33.1 on both platforms.
+## Changes in 1.33.3
+
+Both platforms use native SDK 1.33.3. No app code changes are required.
+
+- The SDK retries the startup request after 1, 2 and 4 seconds if the server
+  is unreachable or returns a 5xx error. No retry starts more than 35 seconds
+  after the first request. Blocks and refusals are final.
+- Startup waits up to 5 seconds for Prebid. If Prebid starts later, the SDK
+  uses it once ready. On iOS, Google ads can now load even if Prebid fails.
+- If Google Mobile Ads takes longer than 35 seconds to start,
+  `EzoicAds.initialize()` rejects with a timeout error. You can call it again.
 
 ## Requirements
 
@@ -107,7 +117,7 @@ Meta's impressions report as Google Ad Manager impressions.
 
 | Platform | Included by | Size |
 | --- | --- | --- |
-| Android | `com.ezoic.sdk:ezoic-ads-sdk` 1.33.1 depends on `com.google.ads.mediation:facebook:6.21.0.3` (Meta Audience Network SDK 6.21.0) | about 2.4 MB more in a minified release APK |
+| Android | `com.ezoic.sdk:ezoic-ads-sdk` 1.33.3 depends on `com.google.ads.mediation:facebook:6.21.0.3` (Meta Audience Network SDK 6.21.0) | about 2.4 MB more in a minified release APK |
 | iOS, SPM | the dist package's `EzoicAdsSDK` product: `googleads-mobile-ios-mediation-meta` 6.21.100 (adapter 6.21.1.0) and `FBAudienceNetwork` 6.21.1 | linked statically into the app binary; nothing extra is embedded |
 | iOS, CocoaPods | the plugin's pod depends on `GoogleMobileAdsMediationFacebook` exactly 6.21.1.0 (`FBAudienceNetwork` 6.21.1, `Google-Mobile-Ads-SDK ~> 13.0`) | as with SPM |
 
@@ -244,11 +254,12 @@ height 0 when a load fails and nothing is displayed. `onSizeChange` receives
 `{ width, height }` in CSS px after a fill, or `{ width: 0, height: 0 }` on
 collapse.
 
-Banners refresh automatically every 30 seconds, or at the interval Ezoic sets
-for the placement; you do not set a refresh timer in your app. The
-`refreshIntervalSeconds` and `refreshMaxCount` options are deprecated and
-ignored. The countdown only runs while at least half of the banner is on screen
-and the app is in the foreground.
+The SDK manages banner refresh automatically. A banner must reach the age
+Ezoic sets for the placement (30 seconds by default) and have been at least
+half visible for one continuous second. Time off screen or in the background
+counts toward age. Refresh only happens while the banner is visible, the app
+is in the foreground and no load is pending. The `refreshIntervalSeconds` and
+`refreshMaxCount` options are deprecated and ignored.
 
 ### How ad views are shown
 

@@ -4,10 +4,10 @@ All notable changes to `@ezoic/capacitor-sdk` are documented here. The plugin
 version tracks the native Ezoic Ads SDKs it wraps (Swift and Kotlin) in
 lockstep.
 
-## 1.33.0
+## 1.33.1
 
-Uses native SDK 1.33.0 on iOS and 1.32.0 on Android (there is no Android
-1.33.0; Android already had InMobi). Collects the native changes since 1.29.0
+Uses native SDK 1.33.1 on iOS and 1.32.0 on Android (there is no Android
+1.33.x; Android already had InMobi). Collects the native changes since 1.29.0
 and adds `EzoicAds.setContentUrl`.
 
 - **InMobi** bids in Ezoic's Google Ad Manager auctions (GAM SDK Bidding)
@@ -53,7 +53,7 @@ and adds `EzoicAds.setContentUrl`.
   ends with no ad asks again up to 3 times while it is on screen, after 1×,
   2× and 4× the server refresh interval.
 - Native pins: Android `com.ezoic.sdk:ezoic-ads-sdk:1.32.0`; iOS SPM
-  `ezoic-swift-sdk-dist` exactly 1.33.0; CocoaPods vendors the 1.33.0
+  `ezoic-swift-sdk-dist` exactly 1.33.1; CocoaPods vendors the 1.33.1
   `EzoicAdsSDKBinary`, `EzoicConsentCoreBinary` and `EzoicCmpSDKBinary`
   XCFrameworks.
 - The example-app check (`scripts/build-example-app.sh`, CI) also checks that

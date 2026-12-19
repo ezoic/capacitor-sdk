@@ -21,7 +21,7 @@ fails `pod install`.
 
 - Capacitor 7 or 8.
 - iOS 15.0+ and Xcode 26.2+ (required by the native `EzoicAdsSDK` 1.18), Android `minSdk` 24+ and Kotlin 2.2+.
-- Google Mobile Ads iOS 13.3 or later (from 1.33.0; Google's InMobi adapter requires it).
+- Google Mobile Ads iOS 13.3 or later (from 1.33.1; Google's InMobi adapter requires it).
 
 ## Installation
 
@@ -71,7 +71,7 @@ to `SKAdNetworkItems` in the same `Info.plist`. Apple reads these only from the
 app's `Info.plist`, and buyers whose ID is missing (Amazon, InMobi, Meta,
 Magnite, PubMatic and other non-Google buyers) can't use SKAdNetwork
 attribution. From 1.29.0 check that Meta's `v9wttpbfk9.skadnetwork` and
-`n38lu8286q.skadnetwork` are there, and from 1.33.0 InMobi's
+`n38lu8286q.skadnetwork` are there, and from 1.33.1 InMobi's
 `wzmmz9fp6w.skadnetwork`. See
 [SKAdNetwork](https://docs.ezoic.com/docs/mobileapps/capacitor/#skadnetwork)
 for a command that adds them.
@@ -160,7 +160,7 @@ Without Meta the SDK works as before and stops reporting Meta as available.
 
 ### InMobi
 
-From 1.33.0 InMobi bids in Ezoic's Google Ad Manager auctions (GAM SDK
+From 1.33.1 InMobi bids in Ezoic's Google Ad Manager auctions (GAM SDK
 Bidding) through Google's InMobi mediation adapter, on both platforms. As with
 Meta, it needs no InMobi account, placement IDs or code in the app: Ezoic maps
 the placements in Google Ad Manager, and until those mappings exist the

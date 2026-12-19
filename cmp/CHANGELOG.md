@@ -4,14 +4,14 @@ All notable changes to `@ezoic/capacitor-cmp-sdk` are documented here. The
 plugin version tracks the native Ezoic CMP SDKs it wraps (Swift and Kotlin),
 and `@ezoic/capacitor-sdk`, in lockstep.
 
-## 1.33.0
+## 1.33.1
 
-Released in lockstep with `@ezoic/capacitor-sdk` 1.33.0. Uses native SDK
-1.33.0 on iOS and 1.32.0 on Android (there is no Android 1.33.0). No plugin
+Released in lockstep with `@ezoic/capacitor-sdk` 1.33.1. Uses native SDK
+1.33.1 on iOS and 1.32.0 on Android (there is no Android 1.33.x). No plugin
 API change, and no InMobi: that is part of the ads SDK only.
 
 - Native pins: Android `com.ezoic.sdk:ezoic-cmp-sdk:1.32.0`; iOS SPM
-  `ezoic-swift-sdk-dist` exactly 1.33.0; CocoaPods vendors the 1.33.0
+  `ezoic-swift-sdk-dist` exactly 1.33.1; CocoaPods vendors the 1.33.1
   `EzoicConsentCoreBinary` and `EzoicCmpSDKBinary` XCFrameworks.
 
 ## 1.29.0

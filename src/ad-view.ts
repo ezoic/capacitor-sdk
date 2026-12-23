@@ -115,7 +115,8 @@ export abstract class EzoicAdViewBase<L extends EzoicNativeAdListeners> {
    * Auto-refresh is driven by the Ezoic configuration, so one successful load
    * is enough. After a failure (`onError`, including a no-fill or collapse)
    * call `load()` again to retry on the same view. Rejects while a load is in
-   * flight or once the view already has an ad.
+   * flight (including one waiting for the view to be visible) or once the view
+   * already has an ad.
    */
   load(): Promise<void> {
     this.assertAlive();
@@ -162,7 +163,11 @@ export abstract class EzoicAdViewBase<L extends EzoicNativeAdListeners> {
         frame: { x: rect.left, y: rect.top, width: rect.width, height: rect.height },
       });
       if (this.destroyed) return;
-      EzoicAdsNative.setAdViewPlacement({ id: this.id, placement: this.placement }).catch(() => undefined);
+      EzoicAdsNative.setAdViewPlacement({
+        id: this.id,
+        placement: this.placement,
+        autoHeight: this.autoHeight,
+      }).catch(() => undefined);
     });
     return () => this.detach();
   }
@@ -255,6 +260,9 @@ function toError(event: EzoicAdViewEvent): EzoicAdError {
  * collapses the view to height 0 when a load fails and nothing is displayed;
  * `onSizeChange` reports the creative size, or 0x0 on collapse. The banner
  * refreshes automatically at the interval Ezoic sets (30 s by default).
+ * `lazyLoadEnabled` (default `true`) holds the request until the view is near
+ * the screen and not hidden; `automaticSizesEnabled` (default `true`) lets a
+ * smaller standard size fill an adaptive or single-size request.
  */
 export class EzoicBannerAd extends EzoicAdViewBase<EzoicAdViewListeners> {
   private constructor(adUnitIdentifier: string, placement: EzoicAdPlacement) {
@@ -273,6 +281,8 @@ export class EzoicBannerAd extends EzoicAdViewBase<EzoicAdViewListeners> {
         adUnitIdentifier: ad.adUnitIdentifier,
         size: normalizeSize(options.size),
         collapseOnNoFill: options.collapseOnNoFill ?? true,
+        lazyLoadEnabled: options.lazyLoadEnabled ?? true,
+        automaticSizesEnabled: options.automaticSizesEnabled ?? true,
         placement,
       });
       return ad;

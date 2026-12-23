@@ -301,10 +301,14 @@ class EzoicAdsPlugin : Plugin() {
       ?: emptyList()
     val sizes = rawSizes.map { it.trim() }.filter { it.isNotEmpty() }
     val collapseOnNoFill = call.optBoolean("collapseOnNoFill", true)
+    val lazyLoadEnabled = call.optBoolean("lazyLoadEnabled", true)
+    val automaticSizesEnabled = call.optBoolean("automaticSizesEnabled", true)
     val nativeStyle = nativeStyleFrom(call.getObject("adStyle", null))
     runOnMain {
       try {
-        adViews.create(id, kind, adUnitIdentifier, sizes, collapseOnNoFill, placement, nativeStyle)
+        adViews.create(
+          id, kind, adUnitIdentifier, sizes, collapseOnNoFill, lazyLoadEnabled, automaticSizesEnabled, placement, nativeStyle,
+        )
         call.resolve()
       } catch (e: Exception) {
         call.rejectPlugin(e.message ?: "Failed to create ad view")
@@ -330,7 +334,8 @@ class EzoicAdsPlugin : Plugin() {
       call.rejectPlugin(e.message ?: "Invalid placement")
       return
     }
-    withAdView(call) { adViews.setPlacement(it, placement) }
+    val autoHeight = call.optBoolean("autoHeight", false)
+    withAdView(call) { adViews.setPlacement(it, placement, autoHeight) }
   }
 
   @PluginMethod

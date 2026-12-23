@@ -100,10 +100,14 @@ internal class EzoicAdViewManager(
     val rawAdUnitId: String,
     val sizes: List<String>,
     var collapseOnNoFill: Boolean,
+    val lazyLoadEnabled: Boolean,
+    val automaticSizesEnabled: Boolean,
     var placement: Placement,
     val host: FrameLayout,
   ) {
     val loadGate = AdViewLoadGate()
+    /** The inline frame's height follows the ad (JS `attachTo` with `autoHeight`). */
+    var autoHeight = false
     var destroyed = false
     var userHidden = false
     var banner: EzoicBannerView? = null
@@ -241,13 +245,18 @@ internal class EzoicAdViewManager(
     rawAdUnitId: String,
     sizes: List<String>,
     collapseOnNoFill: Boolean,
+    lazyLoadEnabled: Boolean,
+    automaticSizesEnabled: Boolean,
     placement: Placement,
     nativeStyle: EzoicNativeAdStyle = EzoicNativeAdStyle(),
   ) {
     require(!entries.containsKey(id)) { "An ad view with id $id already exists" }
     val layer = ensureOverlay() ?: throw IllegalStateException("No WebView to overlay ads on")
     val host = FrameLayout(context)
-    val entry = Entry(id, kind, rawAdUnitId.toIntOrNull() ?: 0, rawAdUnitId, sizes, collapseOnNoFill, placement, host)
+    val entry = Entry(
+      id, kind, rawAdUnitId.toIntOrNull() ?: 0, rawAdUnitId, sizes, collapseOnNoFill, lazyLoadEnabled, automaticSizesEnabled,
+      placement, host,
+    )
     entry.nativeStyle = nativeStyle
     entries[id] = entry
     layer.addView(host, layoutParamsFor(entry))
@@ -291,9 +300,10 @@ internal class EzoicAdViewManager(
     applyVisibility(entry)
   }
 
-  fun setPlacement(id: String, placement: Placement) {
+  fun setPlacement(id: String, placement: Placement, autoHeight: Boolean) {
     val entry = entry(id)
     entry.placement = placement
+    entry.autoHeight = autoHeight
     entry.host.layoutParams = layoutParamsFor(entry)
   }
 
@@ -327,9 +337,20 @@ internal class EzoicAdViewManager(
 
   private fun layoutParamsFor(entry: Entry): FrameLayout.LayoutParams {
     return when (val p = entry.placement) {
-      is Placement.Inline -> FrameLayout.LayoutParams(dp(p.widthDp), dp(p.heightDp), Gravity.TOP or Gravity.START).apply {
-        leftMargin = dp(p.xDp)
-        topMargin = dp(p.yDp)
+      is Placement.Inline -> {
+        // The SDK only requests sizes that fit a fixed-height host, on every
+        // refresh too. A frame that follows the ad must not be such a limit, or
+        // one 50 dp fill would keep the slot at 50 dp: it is a minimum instead.
+        val followsAd = entry.autoHeight && entry.kind == AdViewKind.BANNER
+        entry.host.minimumHeight = if (followsAd) dp(p.heightDp) else 0
+        val height = if (followsAd) ViewGroup.LayoutParams.WRAP_CONTENT else dp(p.heightDp)
+        FrameLayout.LayoutParams(dp(p.widthDp), height, Gravity.TOP or Gravity.START).apply {
+          leftMargin = dp(p.xDp)
+          topMargin = dp(p.yDp)
+          // Cancels topMargin when measuring: a wrap-content host scrolled
+          // towards the bottom edge would otherwise be squeezed.
+          if (followsAd) bottomMargin = -topMargin
+        }
       }
       is Placement.Edge -> {
         // Always span the overlay unless an explicit width was given: the SDK
@@ -362,6 +383,8 @@ internal class EzoicAdViewManager(
   private fun loadBanner(entry: Entry) {
     val banner = EzoicBannerView(context, entry.adUnitId)
     banner.collapseOnNoFill = entry.collapseOnNoFill
+    banner.lazyLoadEnabled = entry.lazyLoadEnabled
+    banner.automaticSizesEnabled = entry.automaticSizesEnabled
     banner.listener = object : EzoicBannerViewListener {
       override fun onBannerLoaded(bannerView: EzoicBannerView) = emitEvent(entry, "loaded")
       override fun onBannerLoadFailed(bannerView: EzoicBannerView, error: EzoicError) = emitLoadFailure(entry, error)
@@ -386,8 +409,13 @@ internal class EzoicAdViewManager(
     reloadBanner(entry, banner)
   }
 
+  /** A list is an exact allowlist to the SDK; automatic sizes only apply to the other two calls. */
   private fun reloadBanner(entry: Entry, banner: EzoicBannerView) {
-    if (entry.sizes.isEmpty()) banner.loadAd() else banner.loadAd(entry.sizes)
+    when (entry.sizes.size) {
+      0 -> banner.loadAd()
+      1 -> banner.loadAd(entry.sizes.first())
+      else -> banner.loadAd(entry.sizes)
+    }
   }
 
   // --- outstream ---------------------------------------------------------

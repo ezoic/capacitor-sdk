@@ -4,6 +4,52 @@ All notable changes to `@ezoic/capacitor-sdk` are documented here. The plugin
 version tracks the native Ezoic Ads SDKs it wraps (Swift and Kotlin) in
 lockstep.
 
+## 1.35.0
+
+Uses native SDK 1.35.0 on Android and 1.35.1 on iOS. The last release of this package was
+1.33.3, so it brings the native changes of 1.34.0 as well. Apps that load a
+banner while it is hidden need a change; see the first item.
+
+- **Banners load when they are about to be seen.** A banner's first request
+  waits until the view is not hidden and is within 200 px above or below the
+  screen, with the app in the foreground. `top` and `bottom` banners load right
+  away. If your app loads a banner after `hide()` and calls `show()` only from
+  `onLoad`, the ad never loads: create it with the new
+  `lazyLoadEnabled: false`, or show it first.
+- **Smaller banner sizes can fill.** An adaptive banner, or one with a single
+  `size`, also accepts smaller standard sizes. A size that doesn't fit the
+  view's measured width, or a height you fixed, is never requested, and a load
+  where no size fits fails with an invalid ad unit error (3002). Set the new
+  `automaticSizesEnabled: false` to accept only the size you asked for. A list
+  of sizes is always used as given.
+- The height the plugin sets from the ad (`top` / `bottom` without a `height`,
+  and `attachTo` with `autoHeight`) doesn't limit which sizes a banner may
+  request. An element with a small `min-height` can hold a taller banner.
+- **Outstream needs room for the player.** The SDK now measures the view: the
+  player is 16:9, 300 to 640 px wide. Less than 300×169 fails with an invalid
+  ad unit error (3002). The default outstream placement is large enough. A load
+  started while the view is hidden waits until it is shown.
+- **iOS App Tracking Transparency and US states are separate choices.** Denied
+  or restricted tracking no longer sets or clears a US opt-out, and the US
+  notice and settings stay available. An opt-out set by an earlier version
+  stays until the user changes it or consent is reset. In GDPR regions the
+  built-in CMP still rejects consent without a dialog when tracking is denied.
+- **Without tracking permission on iOS** (including before the user has
+  answered), the SDK sends no publisher-provided ID, uses a temporary device
+  ID, requests non-personalized ads, limits Meta's data use and skips Amazon.
+  This applies with another CMP too.
+- **InMobi can bid in every app where Ezoic has mapped its placements.** The
+  SDK starts InMobi itself when Google Mobile Ads hasn't, after the consent
+  decision when the built-in CMP is used. With another CMP, collect consent
+  before `EzoicAds.initialize`. Child-directed users are marked as
+  age-restricted for InMobi. An app where InMobi isn't active in Google Ad
+  Manager gets InMobi bids through Ezoic's own auction again.
+- If your app already runs the InMobi SDK with your own InMobi account, let it
+  finish starting before `EzoicAds.initialize`. InMobi accepts one account per
+  app.
+- Android uses `com.ezoic.sdk:ezoic-ads-sdk:1.35.0`. Swift Package Manager pins
+  `ezoic-swift-sdk-dist` to 1.35.1. CocoaPods bundles the 1.35.1 XCFrameworks.
+
 ## 1.33.3
 
 Uses native SDK 1.33.3 on Android and iOS. No plugin API change.

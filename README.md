@@ -17,17 +17,25 @@ package, not both: this one already includes the CMP. If an app does install bot
 at the same version: the iOS pod pins the CMP package exactly, so a mismatch
 fails `pod install`.
 
-## Changes in 1.33.3
+## Changes in 1.35.0
 
-Both platforms use native SDK 1.33.3. No app code changes are required.
+Uses native SDK 1.35.0 on Android and 1.35.1 on iOS, which include the changes
+of 1.34.0.
 
-- The SDK retries the startup request after 1, 2 and 4 seconds if the server
-  is unreachable or returns a 5xx error. No retry starts more than 35 seconds
-  after the first request. Blocks and refusals are final.
-- Startup waits up to 5 seconds for Prebid. If Prebid starts later, the SDK
-  uses it once ready. On iOS, Google ads can now load even if Prebid fails.
-- If Google Mobile Ads takes longer than 35 seconds to start,
-  `EzoicAds.initialize()` rejects with a timeout error. You can call it again.
+- A banner waits to load until it is shown and near the screen. **If your app
+  loads a hidden banner and calls `show()` from `onLoad`, set
+  `lazyLoadEnabled: false`**, or it never loads. See
+  [When a banner loads](#when-a-banner-loads).
+- Adaptive and single-size banners also accept smaller standard sizes. Set
+  `automaticSizesEnabled: false` to turn that off. See
+  [Banner sizes](#banner-sizes).
+- Outstream video needs at least 300×169 px. See
+  [Outstream video](#outstream-video).
+- On iOS, the App Tracking Transparency answer and the US opt-out are separate,
+  and without tracking permission the SDK limits the data it uses. See
+  [US states](#us-states).
+- The SDK starts InMobi itself when Google Mobile Ads hasn't. See
+  [InMobi](#inmobi).
 
 ## Requirements
 
@@ -117,7 +125,7 @@ Meta's impressions report as Google Ad Manager impressions.
 
 | Platform | Included by | Size |
 | --- | --- | --- |
-| Android | `com.ezoic.sdk:ezoic-ads-sdk` 1.33.3 depends on `com.google.ads.mediation:facebook:6.21.0.3` (Meta Audience Network SDK 6.21.0) | about 2.4 MB more in a minified release APK |
+| Android | `com.ezoic.sdk:ezoic-ads-sdk` 1.35.0 depends on `com.google.ads.mediation:facebook:6.21.0.3` (Meta Audience Network SDK 6.21.0) | about 2.4 MB more in a minified release APK |
 | iOS, SPM | the dist package's `EzoicAdsSDK` product: `googleads-mobile-ios-mediation-meta` 6.21.100 (adapter 6.21.1.0) and `FBAudienceNetwork` 6.21.1 | linked statically into the app binary; nothing extra is embedded |
 | iOS, CocoaPods | the plugin's pod depends on `GoogleMobileAdsMediationFacebook` exactly 6.21.1.0 (`FBAudienceNetwork` 6.21.1, `Google-Mobile-Ads-SDK ~> 13.0`) | as with SPM |
 
@@ -199,6 +207,12 @@ impressions. It is always included; there is no opt-out.
   [docs.ezoic.com/skadnetworkids.xml](https://docs.ezoic.com/skadnetworkids.xml).
 - The plugin links the adapter itself on both iOS paths; no `-ObjC` linker
   flag is needed.
+- **Startup (1.35.0+):** the SDK starts InMobi when Google Mobile Ads hasn't,
+  after the consent decision when the built-in CMP is used. With another CMP,
+  collect consent before `EzoicAds.initialize`.
+- **Your own InMobi account:** if your app already runs the InMobi SDK, let it
+  finish starting before `EzoicAds.initialize`; the SDK then leaves it alone.
+  InMobi accepts one account per app.
 
 ## Usage
 
@@ -253,6 +267,36 @@ is a `"WxH"` string or comma-separated list (e.g. `"300x250"`,
 height 0 when a load fails and nothing is displayed. `onSizeChange` receives
 `{ width, height }` in CSS px after a fill, or `{ width: 0, height: 0 }` on
 collapse.
+
+#### When a banner loads
+
+From 1.35.0 `load()` waits to request the ad until the view is not hidden and
+is within 200 px above or below the screen, with the app in the foreground.
+`top` and `bottom` banners load right away; a banner attached to an element
+further down the page loads as the user scrolls near it. Until then the load
+counts as in flight, so another `load()` rejects.
+
+A banner that stays hidden never loads. If you show it only once it has an ad,
+set `lazyLoadEnabled: false`:
+
+```ts
+const banner = await EzoicBannerAd.create({ adUnitIdentifier: '123456', lazyLoadEnabled: false });
+banner.setListeners({ onLoad: () => banner.show() });
+await banner.hide();
+await banner.load();
+```
+
+#### Banner sizes
+
+With no `size`, or a single one, smaller standard sizes can fill too:
+`size: '300x250'` can also show a 300×100 or 300×50 ad. `onSizeChange` reports
+the size that filled. Set `automaticSizesEnabled: false` to accept only the size
+you asked for. A comma-separated list is always used as given.
+
+Sizes wider than the view, or taller than a height you fixed (a placement
+`height`, an `inline` frame's height, or an element attached with
+`autoHeight: false`), are not requested. If none is left, the load fails with
+`onError` code 3002, so give a 300x250 banner at least 300 px of width.
 
 The SDK manages banner refresh automatically. A banner must reach the age
 Ezoic sets for the placement (30 seconds by default) and have been at least
@@ -371,6 +415,11 @@ await nativeAd.setStyle({ backgroundColor: '#E8F5E9', headlineTextColor: '#1B5E2
 the native ad it has no `size` option — the SDK lays the player out inside the
 placement (default 250 px tall, full width) or the attached element's box.
 Same `collapseOnNoFill` (default `true`) and `onSizeChange` as the banner.
+
+The player is 16:9 and 300 to 640 px wide, sized to fit the view. With less than
+300×169 px the load fails with `onError` code 3002. An attached element may have
+no height yet, but any height you give it must be at least 169 px. A load
+started while the view is hidden waits until it is shown.
 
 ```ts
 import { EzoicOutstreamAd } from '@ezoic/capacitor-sdk';
@@ -532,7 +581,7 @@ present, when you called `setGDPRConsent` before `initialize`, or with
 `autoReadConsent: false`, the native SDK returns `notRequired` and nothing is
 shown.
 
-**iOS, App Tracking Transparency denied (1.27.0+).** If the user denied
+**iOS, App Tracking Transparency denied (1.27.0+).** In GDPR regions, if the user denied
 tracking (ATT `denied` or `restricted`), the CMP rejects consent automatically
 and shows no dialog: `presentConsentIfRequired()` resolves `decided` with
 `rejectAll` (or `alreadyDecided` once stored), `presentConsentSettings()`
@@ -618,6 +667,15 @@ user chooses **Consent** or **Do Not Sell My Information**.
   `notRequired` in US states.
 - The CMP stays out of the way when another CMP already wrote `IABGPP_*` keys,
   when you call `setGPPConsent`, or with `autoReadConsent: false`.
+- On iOS (1.35.0+) the App Tracking Transparency answer and the US choice are
+  separate: denying tracking doesn't opt the user out, and a US choice doesn't
+  allow tracking. An opt-out set by an earlier version stays until the user
+  changes it or you call `resetConsent()`.
+
+**iOS without tracking permission (1.35.0+).** While App Tracking Transparency
+is denied, restricted or not answered yet, the SDK sends no publisher-provided
+ID, uses a temporary device ID, requests non-personalized ads, limits Meta's
+data use and skips Amazon. This applies with any CMP.
 
 ### Privacy settings button (required)
 
@@ -785,7 +843,7 @@ an unlabelled pageview.
 - `EzoicAds.setAppContent({ language?, genre? }?)` → `Promise<void>`
 - `EzoicAds.setContentUrl(url?)` → `Promise<void>` (`url`: `string | null`)
 - `EzoicErrorCode.consentRequired` = `5001`; `getEzoicErrorCode(error)` → `number | undefined`
-- `EzoicBannerAd.create({ adUnitIdentifier, size?, collapseOnNoFill?, placement? })`,
+- `EzoicBannerAd.create({ adUnitIdentifier, size?, collapseOnNoFill?, lazyLoadEnabled?, automaticSizesEnabled?, placement? })`,
   `EzoicOutstreamAd.create({ adUnitIdentifier, collapseOnNoFill?, placement? })`,
   `EzoicNativeAd.create({ adUnitIdentifier, adStyle?, placement? })` → `Promise<view>`, each with
   - `.setListeners({ onLoad, onError, onImpression, onClick, onOpen, onClose, onSizeChange* })` (*banner / outstream only)

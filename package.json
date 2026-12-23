@@ -102,19 +102,19 @@
   },
   "ezoic": {
     "iosSdk": {
-      "version": "1.35.0",
+      "version": "1.35.1",
       "frameworks": {
         "EzoicConsentCoreBinary": {
           "asset": "EzoicConsentCore",
-          "sha256": "6237219cce2b48bcf61fe093385a232708d2fd09343bb06d1a8e87d0bb90691b"
+          "sha256": "e1d77c7bc4390ecf04b81c44bca6c4e0ec0663122c84702a49ae23ff144d7873"
         },
         "EzoicCmpSDKBinary": {
           "asset": "EzoicCmpSDK",
-          "sha256": "2e3a807180387fa0b50c456535df8f5621f7127d1ee5006ef26065fd3f5d9002"
+          "sha256": "6e7c5ff00954a4dad7365a9ef06712f45d17d1263d304312795b3c5e9d4efcb1"
         },
         "EzoicAdsSDKBinary": {
           "asset": "EzoicAdsSDK",
-          "sha256": "7561986b7b80ca900630fd29374ea0d8ae05c40b44d1a501f63e29f5e3b87ae0"
+          "sha256": "65d137219903591ac9500be4fa41142ae0a8a18828b371ff4547767cf69584b5"
         }
       },
       "podDependencies": {

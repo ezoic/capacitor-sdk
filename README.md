@@ -19,7 +19,8 @@ fails `pod install`.
 
 ## Changes in 1.35.0
 
-Both platforms use native SDK 1.35.0, which includes the changes of 1.34.0.
+Uses native SDK 1.35.0 on Android and 1.35.1 on iOS, which include the changes
+of 1.34.0.
 
 - A banner waits to load until it is shown and near the screen. **If your app
   loads a hidden banner and calls `show()` from `onLoad`, set

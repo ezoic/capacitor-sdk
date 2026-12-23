@@ -16,7 +16,7 @@ The last release was 1.33.3, so it brings the native changes of 1.34.0 as well.
   still rejects consent without a dialog when tracking is denied.
 - The banner, outstream and InMobi changes apply only to the ads plugin.
 - Android uses `com.ezoic.sdk:ezoic-cmp-sdk:1.35.0`. Swift Package Manager pins
-  `ezoic-swift-sdk-dist` to 1.35.0. CocoaPods bundles the 1.35.0
+  `ezoic-swift-sdk-dist` to 1.35.1. CocoaPods bundles the 1.35.1
   `EzoicConsentCoreBinary` and `EzoicCmpSDKBinary` XCFrameworks.
 
 ## 1.33.3

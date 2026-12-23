@@ -17,7 +17,7 @@ let package = Package(
         // Meta and InMobi mediation adapters. Pinned exactly, in lockstep with the plugin
         // version: the plugin is built and tested against this native release
         // only, and a later 1.x must not be picked up behind its back.
-        .package(url: "https://github.com/ezoic/ezoic-swift-sdk-dist.git", exact: "1.35.0"),
+        .package(url: "https://github.com/ezoic/ezoic-swift-sdk-dist.git", exact: "1.35.1"),
         // The native-ad template imports GoogleMobileAds directly
         // (NativeAdView, MediaView, NativeAd). GMA 13.3 or later 13.x to match
         // the SDK (13.3 is the floor of Google's InMobi adapter).

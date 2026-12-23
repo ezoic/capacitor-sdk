@@ -6,7 +6,7 @@ lockstep.
 
 ## 1.35.0
 
-Uses native SDK 1.35.0 on Android and iOS. The last release of this package was
+Uses native SDK 1.35.0 on Android and 1.35.1 on iOS. The last release of this package was
 1.33.3, so it brings the native changes of 1.34.0 as well. Apps that load a
 banner while it is hidden need a change; see the first item.
 
@@ -48,7 +48,7 @@ banner while it is hidden need a change; see the first item.
   finish starting before `EzoicAds.initialize`. InMobi accepts one account per
   app.
 - Android uses `com.ezoic.sdk:ezoic-ads-sdk:1.35.0`. Swift Package Manager pins
-  `ezoic-swift-sdk-dist` to 1.35.0. CocoaPods bundles the 1.35.0 XCFrameworks.
+  `ezoic-swift-sdk-dist` to 1.35.1. CocoaPods bundles the 1.35.1 XCFrameworks.
 
 ## 1.33.3
 

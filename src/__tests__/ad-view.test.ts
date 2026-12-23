@@ -29,6 +29,8 @@ describe('EzoicBannerAd.create', () => {
       adUnitIdentifier: '12345',
       size: '300x250,320x50',
       collapseOnNoFill: true,
+      lazyLoadEnabled: true,
+      automaticSizesEnabled: true,
       placement: { position: 'top', margin: 8 },
     });
   });
@@ -38,6 +40,14 @@ describe('EzoicBannerAd.create', () => {
     const options = plugin.createAdView.mock.calls[0]?.[0] as Record<string, unknown>;
     expect('refreshIntervalSeconds' in options).toBe(false);
     expect('refreshMaxCount' in options).toBe(false);
+  });
+
+  it('forwards the lazy-load and automatic-size opt-outs before any load', async () => {
+    await EzoicBannerAd.create({ adUnitIdentifier: '1', lazyLoadEnabled: false, automaticSizesEnabled: false });
+    expect(plugin.createAdView).toHaveBeenCalledWith(
+      expect.objectContaining({ lazyLoadEnabled: false, automaticSizesEnabled: false }),
+    );
+    expect(plugin.loadAdView).not.toHaveBeenCalled();
   });
 
   it('defaults to a bottom placement and an adaptive size', async () => {
@@ -260,6 +270,7 @@ describe('attachTo', () => {
     expect(plugin.setAdViewPlacement).toHaveBeenLastCalledWith({
       id: banner.id,
       placement: { position: 'inline', frame: { x: 16, y: 400, width: 328, height: 250 } },
+      autoHeight: true,
     });
 
     el.getBoundingClientRect = () =>
@@ -268,6 +279,7 @@ describe('attachTo', () => {
     expect(plugin.setAdViewPlacement).toHaveBeenLastCalledWith({
       id: banner.id,
       placement: { position: 'inline', frame: { x: 16, y: 100, width: 328, height: 250 } },
+      autoHeight: true,
     });
     // An unchanged rect does not re-send the frame.
     const calls = plugin.setAdViewPlacement.mock.calls.length;
@@ -309,6 +321,8 @@ describe('attachTo', () => {
     const banner = await EzoicBannerAd.create({ adUnitIdentifier: '1' });
     await flush();
     banner.attachTo(el, { autoHeight: false });
+    // The element's height then limits the banner sizes native may request.
+    expect(plugin.setAdViewPlacement).toHaveBeenLastCalledWith(expect.objectContaining({ autoHeight: false }));
     plugin.emit('adViewEvent', { id: banner.id, type: 'sizeChanged', width: 320, height: 100 });
     expect(el.style.height).toBe('');
   });

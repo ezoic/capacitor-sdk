@@ -96,6 +96,8 @@ export class EzoicAdsWeb extends WebPlugin implements EzoicAdsPlugin {
     adUnitIdentifier: string;
     size?: string;
     collapseOnNoFill?: boolean;
+    lazyLoadEnabled?: boolean;
+    automaticSizesEnabled?: boolean;
     placement: EzoicAdPlacement;
   }): Promise<void> {
     this.warnOnce();
@@ -116,7 +118,7 @@ export class EzoicAdsWeb extends WebPlugin implements EzoicAdsPlugin {
     this.warnOnce();
   }
 
-  async setAdViewPlacement(_options: { id: string; placement: EzoicAdPlacement }): Promise<void> {
+  async setAdViewPlacement(_options: { id: string; placement: EzoicAdPlacement; autoHeight?: boolean }): Promise<void> {
     this.warnOnce();
   }
 

@@ -370,11 +370,14 @@ public class EzoicAdsPlugin: CAPPlugin, CAPBridgedPlugin {
       .map { $0.trimmingCharacters(in: .whitespaces) }
       .filter { !$0.isEmpty }
     let collapseOnNoFill = call.getBool("collapseOnNoFill") ?? true
+    let lazyLoadEnabled = call.getBool("lazyLoadEnabled") ?? true
+    let automaticSizesEnabled = call.getBool("automaticSizesEnabled") ?? true
     let nativeStyle = EzoicNativeAdStyle(dictionary: call.getObject("adStyle"))
     onMain { [weak self] in
       guard let self = self else { return }
       do {
         try self.adViews.create(id: id, kind: kind, rawAdUnitId: adUnitIdentifier, sizes: sizes, collapseOnNoFill: collapseOnNoFill,
+                                lazyLoadEnabled: lazyLoadEnabled, automaticSizesEnabled: automaticSizesEnabled,
                                 placement: placement, nativeStyle: nativeStyle)
         call.resolve()
       } catch {
@@ -403,7 +406,8 @@ public class EzoicAdsPlugin: CAPPlugin, CAPBridgedPlugin {
       call.rejectPlugin(error.localizedDescription)
       return
     }
-    withAdView(call) { try self.adViews.setPlacement(id: $0, placement: placement) }
+    let autoHeight = call.getBool("autoHeight") ?? false
+    withAdView(call) { try self.adViews.setPlacement(id: $0, placement: placement, autoHeight: autoHeight) }
   }
 
   @objc func setAdViewStyle(_ call: CAPPluginCall) {

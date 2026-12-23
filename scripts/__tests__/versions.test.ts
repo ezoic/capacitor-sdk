@@ -19,7 +19,7 @@ const pkg = JSON.parse(read('package.json')) as { version: string; ezoic: { iosS
 const version = pkg.version;
 const iosSdk = pkg.ezoic.iosSdk;
 // The native Ezoic SDK release this version is built against.
-const nativeSdkVersion = '1.33.3';
+const nativeSdkVersion = '1.35.0';
 
 /** Every match of `pattern`'s first group in `file`. */
 function pins(file: string, pattern: RegExp): string[] {

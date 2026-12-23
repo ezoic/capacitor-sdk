@@ -119,8 +119,16 @@ final class EzoicAdViewManager {
     let rawAdUnitId: String
     let sizes: [String]
     let collapseOnNoFill: Bool
+    let lazyLoadEnabled: Bool
+    let automaticSizesEnabled: Bool
     var placement: EzoicPlacement
+    /// The inline frame's height follows the ad (JS `attachTo` with `autoHeight`).
+    var autoHeight = false
     let host = EzoicOverlayView()
+    /// The banner view's superview, centred in the host. The SDK only requests
+    /// sizes that fit the superview's height, so it must not be the host when
+    /// the host's height follows the ad.
+    let bannerSpace = EzoicOverlayView()
     var constraints: [NSLayoutConstraint] = []
     var heightConstraint: NSLayoutConstraint?
     var reportedSize: CGSize = .zero
@@ -135,17 +143,36 @@ final class EzoicAdViewManager {
     var delegateProxy: AnyObject?
 
     init(id: String, kind: EzoicAdViewKind, rawAdUnitId: String, sizes: [String], collapseOnNoFill: Bool,
-         placement: EzoicPlacement) {
+         lazyLoadEnabled: Bool, automaticSizesEnabled: Bool, placement: EzoicPlacement) {
       self.id = id
       self.kind = kind
       self.adUnitId = Int(rawAdUnitId) ?? 0
       self.rawAdUnitId = rawAdUnitId
       self.sizes = sizes
       self.collapseOnNoFill = collapseOnNoFill
+      self.lazyLoadEnabled = lazyLoadEnabled
+      self.automaticSizesEnabled = automaticSizesEnabled
       self.placement = placement
       host.translatesAutoresizingMaskIntoConstraints = false
       host.clipsToBounds = true
       host.backgroundColor = .clear
+      if kind == .banner {
+        bannerSpace.translatesAutoresizingMaskIntoConstraints = false
+        host.addSubview(bannerSpace)
+        NSLayoutConstraint.activate([
+          bannerSpace.leadingAnchor.constraint(equalTo: host.leadingAnchor),
+          bannerSpace.trailingAnchor.constraint(equalTo: host.trailingAnchor),
+          bannerSpace.centerYAnchor.constraint(equalTo: host.centerYAnchor),
+        ])
+      }
+    }
+
+    /// Whether the host's height follows the banner instead of limiting it.
+    var heightFollowsBanner: Bool {
+      switch placement {
+      case .inline: return autoHeight
+      case .edge(_, _, _, let height): return height == nil
+      }
     }
 
     /// Edge-placed host height when none is given: the last reported creative
@@ -199,11 +226,12 @@ final class EzoicAdViewManager {
   // MARK: - API
 
   func create(id: String, kind: EzoicAdViewKind, rawAdUnitId: String, sizes: [String], collapseOnNoFill: Bool,
-              placement: EzoicPlacement, nativeStyle: EzoicNativeAdStyle = EzoicNativeAdStyle()) throws {
+              lazyLoadEnabled: Bool, automaticSizesEnabled: Bool, placement: EzoicPlacement,
+              nativeStyle: EzoicNativeAdStyle = EzoicNativeAdStyle()) throws {
     guard entries[id] == nil else { throw EzoicPluginError.invalidState("An ad view with id \(id) already exists") }
     guard let layer = ensureOverlay() else { throw EzoicPluginError.invalidState("No WebView to overlay ads on") }
     let entry = Entry(id: id, kind: kind, rawAdUnitId: rawAdUnitId, sizes: sizes, collapseOnNoFill: collapseOnNoFill,
-                      placement: placement)
+                      lazyLoadEnabled: lazyLoadEnabled, automaticSizesEnabled: automaticSizesEnabled, placement: placement)
     entry.nativeStyle = nativeStyle
     entries[id] = entry
     layer.addSubview(entry.host)
@@ -247,9 +275,10 @@ final class EzoicAdViewManager {
     applyVisibility(entry)
   }
 
-  func setPlacement(id: String, placement: EzoicPlacement) throws {
+  func setPlacement(id: String, placement: EzoicPlacement, autoHeight: Bool) throws {
     let entry = try self.entry(id)
     entry.placement = placement
+    entry.autoHeight = autoHeight
     if let layer = overlay { applyLayout(entry, in: layer) }
   }
 
@@ -329,6 +358,10 @@ final class EzoicAdViewManager {
       constraints.append(contentsOf: [width, height])
       entry.constraints = constraints
     }
+    if entry.kind == .banner {
+      let limit: UIView = entry.heightFollowsBanner ? layer : host
+      entry.constraints.append(entry.bannerSpace.heightAnchor.constraint(equalTo: limit.heightAnchor))
+    }
     NSLayoutConstraint.activate(entry.constraints)
     layer.setNeedsLayout()
   }
@@ -356,26 +389,36 @@ final class EzoicAdViewManager {
   private func loadBanner(_ entry: Entry) {
     let view = EzoicBannerView(adUnitIdentifier: entry.adUnitId)
     view.collapseOnNoFill = entry.collapseOnNoFill
+    view.lazyLoadEnabled = entry.lazyLoadEnabled
+    view.automaticSizesEnabled = entry.automaticSizesEnabled
     let proxy = BannerDelegate(manager: self, entry: entry)
     entry.delegateProxy = proxy
     view.delegate = proxy
     view.translatesAutoresizingMaskIntoConstraints = false
-    entry.host.addSubview(view)
+    let space = entry.bannerSpace
+    space.addSubview(view)
     // The banner view spans the host's width (the SDK uses that width as the
     // "available width" when fitting Prebid creatives and centres the GAM view
     // inside itself); its height is intrinsic, so a fixed-height inline host
     // keeps it vertically centred.
     NSLayoutConstraint.activate([
-      view.leadingAnchor.constraint(equalTo: entry.host.leadingAnchor),
-      view.trailingAnchor.constraint(equalTo: entry.host.trailingAnchor),
-      view.centerYAnchor.constraint(equalTo: entry.host.centerYAnchor),
+      view.leadingAnchor.constraint(equalTo: space.leadingAnchor),
+      view.trailingAnchor.constraint(equalTo: space.trailingAnchor),
+      view.centerYAnchor.constraint(equalTo: space.centerYAnchor),
     ])
+    // With `lazyLoadEnabled` off the SDK measures the view right away.
+    overlay?.layoutIfNeeded()
     entry.banner = view
     reloadBanner(entry, view)
   }
 
+  /// A list is an exact allowlist to the SDK; automatic sizes only apply to the other two calls.
   private func reloadBanner(_ entry: Entry, _ view: EzoicBannerView) {
-    if entry.sizes.isEmpty { view.loadAd() } else { view.loadAd(sizes: entry.sizes) }
+    switch entry.sizes.count {
+    case 0: view.loadAd()
+    case 1: view.loadAd(size: entry.sizes[0])
+    default: view.loadAd(sizes: entry.sizes)
+    }
   }
 
   private final class BannerDelegate: NSObject, EzoicBannerViewDelegate {

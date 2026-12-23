@@ -4,6 +4,21 @@ All notable changes to `@ezoic/capacitor-cmp-sdk` are documented here. The
 plugin version tracks the native Ezoic CMP SDKs it wraps (Swift and Kotlin),
 and `@ezoic/capacitor-sdk`, in lockstep.
 
+## 1.35.0
+
+Released in lockstep with `@ezoic/capacitor-sdk` 1.35.0. No plugin API change.
+The last release was 1.33.3, so it brings the native changes of 1.34.0 as well.
+
+- **iOS App Tracking Transparency and US states are separate choices.** Denied
+  or restricted tracking no longer sets or clears a US opt-out, and the US
+  notice and settings stay available. An opt-out set by an earlier version
+  stays until the user changes it or consent is reset. In GDPR regions the CMP
+  still rejects consent without a dialog when tracking is denied.
+- The banner, outstream and InMobi changes apply only to the ads plugin.
+- Android uses `com.ezoic.sdk:ezoic-cmp-sdk:1.35.0`. Swift Package Manager pins
+  `ezoic-swift-sdk-dist` to 1.35.0. CocoaPods bundles the 1.35.0
+  `EzoicConsentCoreBinary` and `EzoicCmpSDKBinary` XCFrameworks.
+
 ## 1.33.3
 
 Released in lockstep with `@ezoic/capacitor-sdk` 1.33.3. No plugin API change.

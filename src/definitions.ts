@@ -158,6 +158,17 @@ export interface EzoicBannerAdOptions {
   size?: string;
   /** Collapse the view (height 0) when a load fails and no ad is displayed. Default `true`. */
   collapseOnNoFill?: boolean;
+  /**
+   * Wait to request the ad until the view is visible and within 200 px of the
+   * screen. Set `false` to load a hidden or off-screen banner, e.g. one you
+   * `show()` only from `onLoad`. Default `true`.
+   */
+  lazyLoadEnabled?: boolean;
+  /**
+   * Also accept smaller standard sizes when `size` is adaptive or a single
+   * size. A list of sizes is always used as given. Default `true`.
+   */
+  automaticSizesEnabled?: boolean;
   /** @deprecated Ignored: Ezoic sets the banner refresh interval. */
   refreshIntervalSeconds?: number | null;
   /** @deprecated Ignored: Ezoic sets the banner refresh limit. */
@@ -378,13 +389,16 @@ export interface EzoicAdsPlugin {
     adUnitIdentifier: string;
     size?: string;
     collapseOnNoFill?: boolean;
+    lazyLoadEnabled?: boolean;
+    automaticSizesEnabled?: boolean;
     adStyle?: EzoicNativeAdStyle;
     placement: EzoicAdPlacement;
   }): Promise<void>;
   loadAdView(options: { id: string }): Promise<void>;
   showAdView(options: { id: string }): Promise<void>;
   hideAdView(options: { id: string }): Promise<void>;
-  setAdViewPlacement(options: { id: string; placement: EzoicAdPlacement }): Promise<void>;
+  /** `autoHeight`: the frame's height follows the ad, so it doesn't limit a banner's size. */
+  setAdViewPlacement(options: { id: string; placement: EzoicAdPlacement; autoHeight?: boolean }): Promise<void>;
   setAdViewStyle(options: { id: string; adStyle: EzoicNativeAdStyle }): Promise<void>;
   destroyAdView(options: { id: string }): Promise<void>;
 

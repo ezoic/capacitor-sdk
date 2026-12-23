@@ -37,14 +37,14 @@ checks stay `null` and nothing is written.
 > tarball:
 >
 > ```sh
-> git clone --depth 1 --branch v1.33.3 https://github.com/ezoic/capacitor-sdk.git
+> git clone --depth 1 --branch v1.35.0 https://github.com/ezoic/capacitor-sdk.git
 > cd capacitor-sdk
 > npm ci
 > cd cmp
 > npm run build
 > npm pack   # also downloads the iOS XCFrameworks the CocoaPods pod vendors
 > # then, in your app:
-> npm install /path/to/capacitor-sdk/cmp/ezoic-capacitor-cmp-sdk-1.33.3.tgz
+> npm install /path/to/capacitor-sdk/cmp/ezoic-capacitor-cmp-sdk-1.35.0.tgz
 > npx cap sync
 > ```
 >
@@ -87,12 +87,13 @@ for example after a WebView reload, are harmless.
 | `debugEnabled` | `false` | Verbose native logging (logcat tag `EzoicCmp`; iOS subsystem `com.ezoic.cmp.sdk`). |
 | `autoPresentConsent` | `true` | Present the consent dialog (if required) right after `initialize`. |
 
-On iOS (1.27.0+), if the user denied App Tracking Transparency (`denied` or
+On iOS (1.27.0+), in GDPR regions, if the user denied App Tracking Transparency (`denied` or
 `restricted`), the CMP rejects consent automatically and shows no dialog:
 `presentConsentIfRequired()` resolves `decided` with `rejectAll` (or
 `alreadyDecided` once stored), `presentConsentSettings()` resolves `decided`
 with `rejectAll`, and `isPrivacyOptionsRequired()` resolves `false`. If the user later allows
-tracking, the CMP asks again. Android has no ATT and is unchanged.
+tracking, the CMP asks again. Android has no ATT and is unchanged. This applies
+to GDPR regions only: from 1.35.0 the answer doesn't change a US-state choice.
 
 To control the timing or read the outcome, set `autoPresentConsent: false` and
 call `presentConsentIfRequired()` yourself:

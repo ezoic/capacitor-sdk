@@ -292,9 +292,6 @@ With no `size`, or a single one, smaller standard sizes can fill too:
 the size that filled. Set `automaticSizesEnabled: false` to accept only the size
 you asked for. A comma-separated list is always used as given.
 
-On iOS, after a smaller size fills, that banner's refreshes only request sizes
-of that height or less, until you create it again.
-
 Sizes wider than the view, or taller than a height you fixed (a placement
 `height`, an `inline` frame's height, or an element attached with
 `autoHeight: false`), are not requested. If none is left, the load fails with

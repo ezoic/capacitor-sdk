@@ -25,9 +25,6 @@ banner while it is hidden need a change; see the first item.
 - The height the plugin sets from the ad (`top` / `bottom` without a `height`,
   and `attachTo` with `autoHeight`) doesn't limit which sizes a banner may
   request. An element with a small `min-height` can hold a taller banner.
-- Known limit on iOS: after a smaller size fills, that banner's refreshes only
-  request sizes of that height or less, until you create it again. If the slot
-  should always show one size, set `automaticSizesEnabled: false`.
 - **Outstream needs room for the player.** The SDK now measures the view: the
   player is 16:9, 300 to 640 px wide. Less than 300×169 fails with an invalid
   ad unit error (3002). The default outstream placement is large enough. A load
